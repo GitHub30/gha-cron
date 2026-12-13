@@ -2,6 +2,8 @@
 // Renders the site's PNG/JPEG images with Playwright (Chromium):
 //   docs/icons/*.png                      app icons and favicons (from site/src/svg.mjs)
 //   docs/og/<lang>.jpg                    1200×630 social preview images (text from site/i18n)
+//   docs/og/github-repo.jpg               1280×640, the same in English, for the repository's "Social preview"
+//                                         (Settings → General; GitHub takes it only as an upload there)
 //   docs/screenshots/<lang>-wide.jpg      1280×800 and 750×1334 screenshots for the install dialog
 //   docs/screenshots/<lang>-narrow.jpg
 // Run `node site/build.mjs` first. The screenshots are taken from the built pages, so serve docs/
@@ -64,8 +66,9 @@ async function recompress(files) {
   }
   await recompress(icons.map(([file]) => out(file)));
 
-  // ---- OG images (1200×630)
-  for (const l of LANGS) {
+  // ---- OG images: 1200×630 for each language, and 1280×640 (GitHub's size) for the repository
+  const ogImages = [...LANGS.map((l) => [l, `og/${l}.jpg`, 1200, 630]), ["en", "og/github-repo.jpg", 1280, 640]];
+  for (const [l, file, width, height] of ogImages) {
     const t = T[l];
     // Keep the highlighted words and what follows them up to the next space on one line (准时运行, 時間どおりに).
     const title = esc(plain(t.hero.title)).replace(/\*([^*]+)\*([^\s*]*)/, '<span class="nw"><em>$1</em>$2</span>');
@@ -79,7 +82,7 @@ async function recompress(files) {
     const sans = `${family ? `"${family}", ` : ""}Inter, "Noto Sans", sans-serif`;
     const html = `<!doctype html><html lang="${t.htmlLang}"><head><meta charset="utf-8">${fontLink}<style>
       *{box-sizing:border-box}body{margin:0}
-      .og{position:relative;width:1200px;height:630px;overflow:hidden;padding:64px 72px;color:#fff;font-family:${sans};
+      .og{position:relative;width:${width}px;height:${height}px;overflow:hidden;padding:64px 72px;color:#fff;font-family:${sans};
         background:radial-gradient(60% 70% at 85% 10%,rgb(168 85 247/.55),transparent 70%),radial-gradient(50% 60% at 5% 100%,rgb(79 70 229/.6),transparent 70%),linear-gradient(135deg,#1e1b4b,#312e81 55%,#3b0764)}
       .brand{display:flex;align-items:center;gap:18px;font:800 40px/1 Inter,sans-serif;letter-spacing:-.01em}
       .brand svg{width:60px;height:60px}
@@ -100,15 +103,15 @@ async function recompress(files) {
       <div class="code">${esc(line)}</div>
       <div class="race"><div class="slow"><b>schedule:</b><span>${esc(t.hero.raceSlow)}</span></div><div class="fast"><b>gha-cron</b><span>${esc(t.hero.raceFast)}</span></div></div>
       </div></body></html>`;
-    const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     const fit = await page.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       return { titleBottom: r("h1").bottom, codeBottom: r(".code").bottom, raceTop: r(".race").top, overflow: [...document.querySelectorAll(".race span")].some((e) => e.scrollWidth > e.clientWidth) };
     });
-    if (fit.codeBottom > fit.raceTop - 16 || fit.overflow) console.warn(`og/${l}.jpg: text does not fit`, fit);
-    await page.screenshot({ path: out(`og/${l}.jpg`), type: "jpeg", quality: 90 });
+    if (fit.codeBottom > fit.raceTop - 16 || fit.overflow) console.warn(`${file}: text does not fit`, fit);
+    await page.screenshot({ path: out(file), type: "jpeg", quality: 90 });
     await page.close();
   }
 
