@@ -462,7 +462,12 @@ function setupChecker() {
       return;
     }
     const runs = nextRuns(spec.cron, spec.timezone, 8, Date.now());
-    const snippet = `on:\n  #cf-cron: ${spec.raw}\n  workflow_dispatch:\n`;
+    // inputs passed with inputs.<name>= must be declared, or GitHub rejects the dispatch with 422
+    const inputNames = Object.keys(spec.inputs || {});
+    const yamlKey = (k) => (/^[A-Za-z_][A-Za-z0-9_-]*$/.test(k) ? k : JSON.stringify(k));
+    const snippet =
+      `on:\n  #cf-cron: ${spec.raw}\n  workflow_dispatch:\n` +
+      (inputNames.length ? `    inputs:\n${inputNames.map((k) => `      ${yamlKey(k)}:\n        type: string\n`).join("")}` : "");
     set(out, 
       h("div", { class: "headline" }, h("span", { class: "badge ok" }, "OK"), h("span", {}, describe(spec.cron)), h("span", { class: "badge" }, spec.timezone), chips(spec)),
       h(
