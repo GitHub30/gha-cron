@@ -69,7 +69,10 @@ const relSpan = (ts, cls = "") => h("span", { class: `rel ${cls}`, dataset: { ts
 function delayText(ms) {
   if (ms == null || !Number.isFinite(ms)) return "";
   ms = Math.max(0, ms);
-  return ms < 60_000 ? `${(ms / 1000).toFixed(1)}秒` : `${Math.round(ms / 60_000)}分`;
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}秒`;
+  if (ms < 3_600_000) return `${Math.round(ms / 60_000)}分`;
+  return `${(ms / 3_600_000).toFixed(1)}時間`;
 }
 setInterval(() => document.querySelectorAll(".rel[data-ts]").forEach((el) => (el.textContent = rel(Number(el.dataset.ts)))), 15_000);
 
