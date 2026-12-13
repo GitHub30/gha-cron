@@ -19,7 +19,7 @@ body {
    laid out, so the lists hold only names that current systems have. */
 :lang(ja) { --sans: system-ui, "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", "IPAGothic", sans-serif; }
 :lang(zh) { --sans: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Micro Hei", "WenQuanYi Zen Hei", sans-serif; }
-:lang(ko) { --sans: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "NanumGothic", sans-serif; }
+:lang(ko) { --sans: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "NanumGothic", "WenQuanYi Zen Hei", sans-serif; }
 :lang(ja), :lang(zh), :lang(ko) { line-height: 1.8; }
 :lang(ja) { line-break: strict; }
 :lang(ko) { word-break: keep-all; }

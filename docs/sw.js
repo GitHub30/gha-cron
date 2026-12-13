@@ -8,13 +8,13 @@
 //   earlier version had saved. Other pages are saved when they are visited. Unchanged files are taken over from
 //   the earlier version's cache instead of being downloaded again.
 // - Everything else, and every request to another origin (the Worker API, GitHub), is not touched.
-const CACHE = "gha-cron-05afc252c5";
+const CACHE = "gha-cron-be0143273b";
 const FILES = {
-  "./": "60a0b3f442e7103c487675b340371f4efcbc902922b65390d9e1da07bdbe9281",
-  "ja/": "ef2fe189196be281da651c4e977de87e23ad27ed824580fc7404b88f167afcd1",
-  "zh/": "f7fe90172f6de2bdb1f3b6a87fc2d8ae8224ef7ba85767e57dfd1465116249ce",
-  "ko/": "28149c6514287e056c3e5382ed5704ac87582f7ec1e80e4f8df42ca48269d2a3",
-  "vi/": "754b52ed0cd2c951ef729f022001ba451793f3730ad8e5a1470425802f722e01",
+  "./": "82fba47d83e9c64cb9c9e1fb07c68e041b8d24cf1f25f00bd7c1112452cb2a24",
+  "ja/": "3266265d8e9229674fdfa769c45cfe4760a0be417951cd4d06d37132fae077bb",
+  "zh/": "57d88be2a19ff00e5c15f29720c4c373eb9c3013a2830baa7edc20e3427aaa11",
+  "ko/": "f6cc05a77f48c43943b7090aa29256d903e88d3dc778ea70420bd7fb8bf8cd9f",
+  "vi/": "7d7fa23c04f8e027923f9b039ee95406d6aa85488237ceefed4cc299822986a6",
   "app.js?v=d20f2648c8": "d20f2648c887f7b7e3214cade61eab18b625f6a5aff4bdc4fb2887fe13db4260",
   "vendor/cf-cron.js?v=c800d8ba58": "c800d8ba5833c3f4d65ef55bc39256c0571963d0f1355e79a36113261681c183",
   "manifest.webmanifest": "65a7f2282e98d4ccc1d0b90e3afb754c2529925ebeda378bc07917f55b82899e",
