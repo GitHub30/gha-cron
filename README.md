@@ -62,10 +62,10 @@ The dashboard's [cron checker](https://github30.github.io/gha-cron/#checker) che
 ## Dashboard (GitHub Pages)
 
 The dashboard is a static site in `docs/`, generated from the sources in `site/` with `node site/build.mjs` (see [site/README.md](site/README.md), written in Japanese).
-It comes in English, Japanese, Chinese (Simplified), Korean and Vietnamese, and on your first visit it opens the page in your browser's language. It also has light and dark modes and works as a PWA (you can install it, and it opens offline).
+It comes in English, Japanese, Chinese (Simplified), Korean and Vietnamese, and on your first visit it opens the page in your browser's language. It also has light and dark modes and works as a PWA (you can install it, and it works offline).
 
-- Install the GitHub App, and sign in with GitHub
-- A list of the crons in every repository you can access (next run, last run, delay, run history and syntax errors)
+- Installing the GitHub App and signing in with GitHub
+- A list of the schedules in every repository you can access (next run, last run, delay, run history and syntax errors)
 - "Run now": sends `workflow_dispatch` with the signed-in user's own permissions
 - "Resync": reads the workflows again
 - The cron checker
@@ -89,13 +89,13 @@ When you sign in, your user token is stored only in your browser's localStorage,
 ```
 
 - **Sync**: when a push to the default branch adds, changes or deletes a file in `.github/workflows/*.yml|yaml`, the repository is rescanned.
-  Webhooks also bring in App installs and uninstalls, added, removed and renamed repositories, changed default branches, and so on.
+  Webhooks also pick up App installs and uninstalls, repositories being added, removed or renamed, default branch changes and so on.
   In case a webhook is missed, there's also a rescan once a day, a check of the repository lists every 6 hours, and a check of the installation list every hour.
 - **Dispatch**: the Cron Trigger starts the Worker every minute. It claims each due schedule atomically in D1 before it sends `workflow_dispatch`, so nothing is sent twice.
-  It also records the URL of each run, using `return_run_details`.
-- **Timing**: Cloudflare doesn't start `* * * * *` at exactly second 0 of each minute, but at a fixed second for each Worker (for example, second 38 of every minute).
+  It also records the URL of each run's log, using `return_run_details`.
+- **Timing**: Cloudflare doesn't fire a `* * * * *` trigger at exactly second 0 of each minute, but at a fixed second for each Worker (for example, second 38 of every minute).
   So when a run is due at second 0 of the next minute, the Worker waits until that moment and then sends it.
-  If the Worker is stopped while it waits, the run is sent at the next start (late by that much).
+  If the Worker stops while it waits, the run is sent the next time the Worker starts, so it's late by the time in between.
 - If several runs were missed, for example because the Worker was down, they're merged into one run, and runs more than 1 hour past their time are skipped.
 - The run history keeps the latest 20 runs of each schedule.
 
@@ -109,7 +109,7 @@ To deploy it again in your own Cloudflare account, see [Deploy your own copy](#d
 ### 2. Create the GitHub App
 
 1. Open `https://gha-cron.6j.workers.dev/setup?token=<SETUP_TOKEN>` in a browser (`SETUP_TOKEN` is a Worker secret).
-2. Enter the App name (it must be unique across GitHub), the organization name if the App should belong to an organization, and whether to make the App public. Then press 「GitHub で App を作成する」 ("Create the App on GitHub"). This page is in Japanese.
+2. Enter the App name (it must be unique across GitHub) and the organization name if the App should belong to an organization, choose whether to make the App public, and press 「GitHub で App を作成する」 ("Create the App on GitHub"). The /setup page is in Japanese.
 3. On GitHub's confirmation page, press "Create GitHub App". GitHub sends you back to the Worker, which saves the App's ID, private key, webhook secret and client secret in D1.
 
 The App is created with these settings:
@@ -130,7 +130,7 @@ The Worker's URL is set as `apiBase` in `site/config.mjs`, and the build writes 
 
 ### 4. Install the App
 
-On the dashboard, choose "Install the GitHub App" and install it on the repositories where you want to use cron.
+On the dashboard, press "Install the GitHub App", choose the repositories where you want to use cron, and install it.
 After you install it, you're signed in and brought back to the dashboard automatically, and the workflows with `#cf-cron:` lines appear in the list.
 
 ## Deploy your own copy
@@ -160,8 +160,8 @@ Enter the value from `openssl` as `SETUP_TOKEN`, then create the App from `/setu
 
 ## Limits and notes
 
-- On the Cloudflare free plan, one invocation can make 50 subrequests, so the Worker can send up to about 40 `workflow_dispatch` calls a minute. Any more are sent the next minute.
-- The Cron Trigger starts on time, but a job it starts may still wait on GitHub for a free runner.
+- On the Cloudflare free plan, one invocation can make at most 50 subrequests, so the Worker can send up to about 40 `workflow_dispatch` calls a minute. Any more are sent the next minute.
+- The Cron Trigger starts on time, but the job it starts may still have to wait for a free runner on GitHub.
 - In runs started by `workflow_dispatch`, `github.event_name` is `workflow_dispatch` and `github.event.schedule` isn't available. If you need values, pass them with `inputs.<name>=`.
 - Dispatches are sent with the App's installation token, so the actor is the App's bot.
 
@@ -178,7 +178,7 @@ npm run test:e2e
 - `npm test`: unit tests (vitest) for the parser, the cryptographic helpers and the cron descriptions
 - `npm run test:e2e`: starts `wrangler dev` and a mock GitHub server, and tests the whole flow: creating the App, webhooks, sync, the per-minute dispatch, the API and OAuth
 - `npm run demo`: stops part-way through the E2E test and leaves a demo Worker running, connected to the mock GitHub. Run `python3 -m http.server 8000 -d docs` at the repository root and open `http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user` to try the dashboard as a signed-in user (`?api=` only works when the page is opened on localhost; the user name and avatar aren't shown, because they can't be fetched from the real GitHub API)
-- `npm run build:ui`: bundles `worker/src/browser.ts` (the parser and the cron calculations) into `docs/vendor/cf-cron.js`, so that the Worker and the dashboard use the same parser. Run it whenever you change the parser.
+- `npm run build:ui`: bundles `worker/src/browser.ts` (the parser and the cron calculations) into `docs/vendor/cf-cron.js`, so that the Worker and the dashboard use the same parser. Run it whenever you change the parser
 
 ### Directory layout
 

@@ -57,11 +57,11 @@ jobs:
 #cf-cron: @daily inputs.target="all users" inputs.dry_run=false
 ```
 
-在仪表板的 [cron 检查器](https://github30.github.io/gha-cron/zh/#checker) 中，可以检查语法并预览接下来的运行时间（无需登录）。
+在仪表板的 [cron 检查器](https://github30.github.io/gha-cron/zh/#checker)中，可以检查语法并预览接下来的运行时间（无需登录）。
 
 ## 仪表板（GitHub Pages）
 
-这是 `docs/` 中的静态网站，由 `site/` 中的源码通过 `node site/build.mjs` 生成（详见 [site/README.md](site/README.md)，日文）。
+这是 `docs/` 中的静态网站，由 `site/` 中的源码通过 `node site/build.mjs` 生成（详见日文文档 [site/README.md](site/README.md)）。
 它支持英语、日语、简体中文、韩语和越南语，首次访问时会打开浏览器语言对应的页面。还支持浅色/深色模式切换和 PWA（可以安装，也可以离线查看）。
 
 - 安装 GitHub App 并使用 GitHub 登录
@@ -96,8 +96,8 @@ jobs:
 - **时间精度**：Cloudflare 的 `* * * * *` 并不是在每分钟的第 0 秒整启动，而是在每个 Worker 固定的某一秒启动（例如每分钟的第 38 秒）。
   因此，如果下一分钟的第 0 秒有计划运行，Worker 会在内部等到那一刻再发送。
   如果 Worker 在等待期间停止，则会在下次启动时发送（相应地延迟）。
-- 如果因 Worker 停止等原因错过了多次运行，会合并为一次运行；超过计划时间 1 小时以上的运行会被跳过。
-- 每个计划任务保留最近 20 条运行历史。
+- 如果因 Worker 停止等原因错过了多次运行，会合并为一次运行；比计划时间晚 1 小时以上的运行会被跳过。
+- 每个计划任务保留最近 20 条运行记录。
 
 ## 设置步骤
 
@@ -109,7 +109,7 @@ jobs:
 ### 2. 创建 GitHub App
 
 1. 在浏览器中打开 `https://gha-cron.6j.workers.dev/setup?token=<SETUP_TOKEN>`（`SETUP_TOKEN` 是 Worker 的密钥）。
-2. 输入 App 名称（在整个 GitHub 中必须唯一）、要归属到组织时的组织名称，以及是否公开，然后点击“GitHub で App を作成する”（在 GitHub 上创建 App）。此页面为日文。
+2. 输入 App 名称（在整个 GitHub 中必须唯一）和组织名称（App 归属于组织时填写），选择是否公开，然后点击“GitHub で App を作成する”（在 GitHub 上创建 App）。/setup 页面为日文。
 3. 在 GitHub 的确认页面点击“Create GitHub App”后会返回 Worker，App 的 ID、私钥、Webhook secret 和 Client secret 会保存到 D1。
 
 创建的 App 的设置：
@@ -152,10 +152,10 @@ openssl rand -hex 24
 npx wrangler secret put SETUP_TOKEN
 ```
 
-将 `openssl` 生成的值输入为 `SETUP_TOKEN`，然后通过 `/setup?token=…` 创建 App。
+将 `openssl` 生成的值作为 `SETUP_TOKEN` 输入，然后通过 `/setup?token=…` 创建 App。
 
 - App 的凭据默认保存在 D1 的 `config` 表中。也可以通过 Worker 的密钥（`GITHUB_APP_ID` `GITHUB_APP_SLUG` `GITHUB_APP_NAME` `GITHUB_CLIENT_ID` `GITHUB_CLIENT_SECRET` `GITHUB_PRIVATE_KEY` `GITHUB_WEBHOOK_SECRET`）传入，此时以密钥为准。
-- 添加到 `ALLOWED_ORIGINS`（逗号分隔）中的来源（origin）也可以调用 API。
+- 添加到 `ALLOWED_ORIGINS`（逗号分隔）中的源（origin）也可以调用 API。
 - 在付费套餐中，提高 `SUBREQUEST_LIMIT` 可以增加每分钟能发送的数量。
 
 ## 限制与注意事项
@@ -175,9 +175,9 @@ npm run typecheck
 npm run test:e2e
 ```
 
-- `npm test`：解析器、加密处理和 cron 说明文本的单元测试（vitest）
+- `npm test`：解析器、密码学工具函数和 cron 说明文本的单元测试（vitest）
 - `npm run test:e2e`：启动 `wrangler dev` 和 GitHub 模拟服务器，端到端验证 App 创建、Webhook、同步、每分钟发送、API 和 OAuth
-- `npm run demo`：在 E2E 测试中途停下，让连接到模拟 GitHub 的演示用 Worker 保持运行。在仓库根目录运行 `python3 -m http.server 8000 -d docs`，然后打开 `http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user`，即可试用已登录状态的仪表板（`?api=` 仅在 localhost 上打开时有效；由于无法从真实的 GitHub API 获取，用户名和头像不会显示）
+- `npm run demo`：在 E2E 测试中途停下，让连接到模拟 GitHub 的演示用 Worker 保持运行。在仓库根目录运行 `python3 -m http.server 8000 -d docs`，然后打开 `http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user`，即可试用已登录状态的仪表板（`?api=` 仅在 localhost 上打开时有效；用户名和头像无法从真实的 GitHub API 获取，因此不会显示）
 - `npm run build:ui`：把 `worker/src/browser.ts`（解析器和 cron 计算）打包到 `docs/vendor/cf-cron.js`，让 Worker 和仪表板使用同一个解析器。修改解析器后请运行它
 
 ### 目录结构

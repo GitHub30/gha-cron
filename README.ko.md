@@ -2,12 +2,12 @@
 
 [English](README.md) | [日本語](README.ja.md) | [简体中文](README.zh.md) | **한국어** | [Tiếng Việt](README.vi.md)
 
-GitHub Actions의 `schedule`은 붐빌 때 수십 분씩 늦게 시작되거나, 아예 실행되지 않을 때가 있습니다.
+GitHub Actions의 `schedule`은 혼잡할 때 수십 분씩 늦게 시작되거나, 아예 실행되지 않을 때가 있습니다.
 gha-cron은 **Cloudflare Workers의 Cron Trigger에서 `workflow_dispatch`를 보내는 GitHub App**입니다.
 워크플로에 `#cf-cron:` 주석을 한 줄만 쓰면 정시에 실행됩니다.
 GitHub App이므로 개인 액세스 토큰을 발급하거나 갱신할 필요가 없습니다.
 
-- 대시보드 (GitHub Pages): https://github30.github.io/gha-cron/ko/
+- 대시보드(GitHub Pages): https://github30.github.io/gha-cron/ko/
 - Worker: https://gha-cron.6j.workers.dev
 
 ## 사용법
@@ -39,12 +39,12 @@ jobs:
 ### 문법
 
 ```
-#cf-cron: <cron 표현식> [옵션…]
+#cf-cron: <cron 식> [옵션…]
 ```
 
 | 항목 | 설명 |
 | --- | --- |
-| cron 표현식 | "분 시 일 월 요일"의 다섯 필드(예: `*/15 9-18 * * 1-5`). `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `L`(말일), `MON#2`(둘째 월요일)도 쓸 수 있습니다. 최소 간격은 1분입니다. 일과 요일을 모두 지정하면 둘 중 하나만 맞아도 실행합니다(일반적인 cron과 같음). |
+| cron 식 | "분 시 일 월 요일"의 다섯 필드(예: `*/15 9-18 * * 1-5`). `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `L`(말일), `MON#2`(둘째 월요일)도 쓸 수 있습니다. 최소 간격은 1분입니다. 일과 요일을 모두 지정하면 둘 중 하나만 맞아도 실행합니다(일반적인 cron과 같음). |
 | `timezone=` / `tz=` | IANA 시간대(`Asia/Seoul` 등). 생략하면 `UTC`입니다. 서머타임도 처리합니다. |
 | `ref=` | 실행할 브랜치나 태그. 생략하면 기본 브랜치입니다. |
 | `inputs.<이름>=<값>` | `workflow_dispatch`의 inputs에 넘길 값. 여러 개 지정할 수 있습니다(최대 25개). 공백이 있는 값은 `"…"`로 감쌉니다. |
@@ -53,15 +53,15 @@ jobs:
 #cf-cron: */5 * * * *                                # 5분마다 (UTC)
 #cf-cron: 30 8 * * * tz=Asia/Seoul                   # 매일 08:30 (한국 시간)
 #cf-cron: 0 10 * * MON#2 timezone=Asia/Seoul         # 매월 둘째 월요일 10:00
-#cf-cron: 0 0 L * * timezone=Asia/Seoul ref=release  # 매월 말일 0:00에 release 브랜치로 실행
+#cf-cron: 0 0 L * * timezone=Asia/Seoul ref=release  # 매월 말일 0:00에 release 브랜치에서 실행
 #cf-cron: @daily inputs.target="all users" inputs.dry_run=false
 ```
 
 대시보드의 [cron 검사기](https://github30.github.io/gha-cron/ko/#checker)에서 문법을 확인하고 다음 실행 시각을 미리 볼 수 있습니다(로그인 필요 없음).
 
-## 대시보드 (GitHub Pages)
+## 대시보드(GitHub Pages)
 
-`docs/`에 있는 정적 사이트로, `site/`의 소스에서 `node site/build.mjs`로 생성합니다(자세한 내용은 [site/README.md](site/README.md) 참고, 일본어).
+`docs/`에 있는 정적 사이트로, `site/`의 소스에서 `node site/build.mjs`로 생성합니다(자세한 내용은 일본어로 된 [site/README.md](site/README.md) 참고).
 영어, 일본어, 중국어(간체), 한국어, 베트남어를 지원하며, 처음 방문하면 브라우저 언어의 페이지를 엽니다. 라이트/다크 모드 전환과 PWA(설치 및 오프라인 표시)도 지원합니다.
 
 - GitHub App 설치와 GitHub 로그인
@@ -96,12 +96,12 @@ jobs:
 - **시각 정확도**: Cloudflare의 `* * * * *`는 매분 정확히 0초가 아니라 Worker마다 정해진 초(예: 매분 38초)에 시작됩니다.
   그래서 다음 분의 0초에 실행할 것이 있으면 Worker 안에서 그 시각까지 기다렸다가 보냅니다.
   기다리는 동안 Worker가 멈추면 다음 시작 때(그만큼 늦게) 보냅니다.
-- Worker가 멈춰 있었던 등의 이유로 여러 번을 놓친 경우에는 한 번으로 합쳐서 실행하고, 예정 시각보다 1시간 넘게 지난 실행은 건너뜁니다.
+- Worker가 멈춰 있었던 등의 이유로 실행을 여러 번 놓친 경우에는 한 번으로 합쳐서 실행하고, 예정 시각보다 1시간 넘게 지난 실행은 건너뜁니다.
 - 실행 기록은 스케줄마다 최근 20건을 보관합니다.
 
 ## 설정
 
-### 1. Worker (배포 완료)
+### 1. Worker(배포 완료)
 
 <https://gha-cron.6j.workers.dev>에 배포되어 있습니다(D1 `gha-cron`, Cron Trigger `* * * * *`).
 자신의 Cloudflare 계정에 다시 배포하려면 [직접 배포하기](#직접-배포하기)를 참고하세요.
@@ -109,7 +109,7 @@ jobs:
 ### 2. GitHub App 만들기
 
 1. 브라우저에서 `https://gha-cron.6j.workers.dev/setup?token=<SETUP_TOKEN>`을 엽니다(`SETUP_TOKEN`은 Worker의 시크릿).
-2. App 이름(GitHub 전체에서 고유해야 함), 조직의 App으로 만들 경우 조직 이름, 공개 여부를 입력하고 "GitHub で App を作成する"(GitHub에서 App 만들기) 버튼을 누릅니다. 이 페이지는 일본어로 되어 있습니다.
+2. App 이름(GitHub 전체에서 고유해야 함)과, 조직의 App으로 만들 경우 조직 이름을 입력하고, 공개 여부를 선택한 뒤 "GitHub で App を作成する"(GitHub에서 App 만들기) 버튼을 누릅니다. /setup 페이지는 일본어로 되어 있습니다.
 3. GitHub의 확인 화면에서 "Create GitHub App"을 누르면 Worker로 돌아오고, App의 ID, 비공개 키, Webhook secret, Client secret이 D1에 저장됩니다.
 
 만들어지는 App의 설정:

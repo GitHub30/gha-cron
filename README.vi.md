@@ -2,7 +2,7 @@
 
 [English](README.md) | [日本語](README.ja.md) | [简体中文](README.zh.md) | [한국어](README.ko.md) | **Tiếng Việt**
 
-Trigger `schedule` của GitHub Actions có thể bắt đầu trễ hàng chục phút khi GitHub đông tải, và đôi khi không chạy chút nào.
+Trigger `schedule` của GitHub Actions có thể bắt đầu trễ hàng chục phút khi GitHub tải cao, và đôi khi hoàn toàn không chạy.
 gha-cron là một **GitHub App gửi `workflow_dispatch` từ Cron Trigger của Cloudflare Workers**.
 Chỉ cần viết một dòng chú thích `#cf-cron:` trong workflow là workflow sẽ chạy đúng giờ.
 Vì đây là GitHub App nên bạn không phải tạo hay gia hạn personal access token.
@@ -90,7 +90,7 @@ Token người dùng nhận được khi đăng nhập chỉ được lưu trong
 
 - **Đồng bộ**: khi một lần push lên nhánh mặc định thêm, sửa hoặc xóa `.github/workflows/*.yml|yaml`, repository sẽ được quét lại.
   Việc cài và gỡ App, thêm, xóa và đổi tên repository, đổi nhánh mặc định, v.v. cũng được cập nhật qua webhook.
-  Phòng khi webhook bị sót, còn có lần quét lại mỗi ngày một lần, đối chiếu danh sách repository mỗi 6 giờ và đối chiếu danh sách cài đặt mỗi giờ.
+  Phòng khi webhook bị sót, Worker còn quét lại mỗi ngày một lần, đối chiếu danh sách repository mỗi 6 giờ và đối chiếu danh sách cài đặt mỗi giờ.
 - **Gửi**: Cron Trigger khởi động Worker mỗi phút. Worker giữ chỗ các lịch đến hạn trong D1 một cách nguyên tử rồi mới gửi `workflow_dispatch` (nên không bao giờ gửi hai lần).
   Nhờ `return_run_details`, Worker cũng ghi lại URL log của từng lần chạy.
 - **Độ chính xác thời gian**: `* * * * *` của Cloudflare không khởi động đúng giây 0 của mỗi phút, mà vào một giây cố định của từng Worker (ví dụ giây 38 của mỗi phút).
@@ -109,10 +109,10 @@ Worker đã được triển khai tại https://gha-cron.6j.workers.dev (D1 `gha
 ### 2. Tạo GitHub App
 
 1. Mở `https://gha-cron.6j.workers.dev/setup?token=<SETUP_TOKEN>` trong trình duyệt (`SETUP_TOKEN` là secret của Worker).
-2. Nhập tên App (phải là duy nhất trên toàn GitHub), tên tổ chức nếu App thuộc về một tổ chức, và có công khai App hay không, rồi bấm "GitHub で App を作成する" ("Tạo App trên GitHub"). Trang này bằng tiếng Nhật.
+2. Nhập tên App (phải là duy nhất trên toàn GitHub) và tên tổ chức nếu App thuộc về một tổ chức, chọn có công khai App hay không, rồi bấm "GitHub で App を作成する" ("Tạo App trên GitHub"). Trang /setup bằng tiếng Nhật.
 3. Trên trang xác nhận của GitHub, bấm "Create GitHub App". GitHub đưa bạn trở lại Worker, và ID, private key, webhook secret, client secret của App được lưu vào D1.
 
-Thiết lập của App được tạo:
+App được tạo với các thiết lập sau:
 
 | Quyền | Mục đích |
 | --- | --- |
@@ -143,7 +143,7 @@ npx wrangler d1 create gha-cron
 ```
 
 Ghi `database_id` được in ra vào `worker/wrangler.jsonc`, và đặt `vars.PAGES_URL` thành URL GitHub Pages của bạn.
-Đổi cả `url`, `apiBase`, các URL của App, v.v. trong `site/config.mjs` thành của bạn, rồi tạo lại `docs/` bằng `node site/build.mjs`.
+Đổi cả `url`, `apiBase`, các URL của App, v.v. trong `site/config.mjs` thành giá trị của bạn, rồi tạo lại `docs/` bằng `node site/build.mjs`.
 
 ```bash
 npm run db:init
@@ -161,7 +161,7 @@ Nhập giá trị do `openssl` tạo làm `SETUP_TOKEN`, rồi tạo App từ `/
 ## Giới hạn và lưu ý
 
 - Với gói miễn phí của Cloudflare, mỗi lần Worker chạy chỉ được dùng 50 subrequest, nên mỗi phút gửi được khoảng 40 `workflow_dispatch`. Phần vượt quá sẽ được gửi ở phút sau.
-- Cron Trigger khởi động đúng giờ, nhưng job được khởi chạy vẫn có thể phải chờ runner trống trên GitHub.
+- Cron Trigger khởi động đúng giờ, nhưng job được khởi chạy vẫn có thể phải chờ runner rảnh trên GitHub.
 - Trong các lần chạy khởi động bằng `workflow_dispatch`, `github.event_name` là `workflow_dispatch` và không dùng được `github.event.schedule`. Nếu cần, hãy truyền giá trị bằng `inputs.<tên>=`.
 - Việc gửi dùng installation token của App, nên người khởi chạy (actor) là bot của App.
 
@@ -175,9 +175,9 @@ npm run typecheck
 npm run test:e2e
 ```
 
-- `npm test`: unit test (vitest) cho bộ phân tích cú pháp, phần mã hóa và phần mô tả cron
+- `npm test`: unit test (vitest) cho bộ phân tích cú pháp, các hàm mật mã và phần mô tả cron
 - `npm run test:e2e`: khởi động `wrangler dev` và một máy chủ GitHub giả lập, rồi kiểm tra toàn bộ luồng: tạo App, webhook, đồng bộ, gửi mỗi phút, API và OAuth
-- `npm run demo`: dừng giữa chừng bài test E2E và để một Worker demo, kết nối với GitHub giả lập, tiếp tục chạy. Chạy `python3 -m http.server 8000 -d docs` ở thư mục gốc của repository rồi mở `http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user` để dùng thử bảng điều khiển ở trạng thái đã đăng nhập (`?api=` chỉ có hiệu lực khi mở trang trên localhost; tên người dùng và ảnh đại diện không hiển thị vì không lấy được từ API GitHub thật)
+- `npm run demo`: dừng giữa chừng bài test E2E và để một Worker demo (kết nối với GitHub giả lập) tiếp tục chạy. Chạy `python3 -m http.server 8000 -d docs` ở thư mục gốc của repository rồi mở `http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user` để dùng thử bảng điều khiển ở trạng thái đã đăng nhập (`?api=` chỉ có hiệu lực khi mở trang trên localhost; tên người dùng và ảnh đại diện không hiển thị vì không lấy được từ API GitHub thật)
 - `npm run build:ui`: đóng gói `worker/src/browser.ts` (bộ phân tích cú pháp và phần tính toán cron) thành `docs/vendor/cf-cron.js`, để Worker và bảng điều khiển dùng chung một bộ phân tích. Hãy chạy lệnh này mỗi khi sửa bộ phân tích cú pháp
 
 ### Cấu trúc thư mục
@@ -189,7 +189,7 @@ site/                 Mã nguồn GitHub Pages (node site/build.mjs tạo docs/)
   i18n/               Bản dịch (en, ja, zh, ko, vi)
   src/                app.js, style.css, sw.js, svg.mjs (biểu tượng), SKILL.md
   render-images.cjs   Tạo biểu tượng, ảnh OGP và ảnh chụp màn hình cho PWA (Playwright)
-docs/                 Các tệp xuất bản trên GitHub Pages (được tạo tự động; chỉ ảnh trong qiita/ là quản lý thủ công)
+docs/                 Các tệp xuất bản trên GitHub Pages (được tạo tự động; chỉ ảnh trong qiita/ được quản lý thủ công)
   vendor/cf-cron.js   Tạo từ worker/src/browser.ts
 worker/
   schema.sql          Lược đồ D1
