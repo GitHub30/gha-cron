@@ -153,3 +153,28 @@ describe("pushTouchesWorkflows", () => {
     expect(pushTouchesWorkflows({ ...base, commits: Array.from({ length: 20 }, () => ({ modified: ["x"] })) })).toBe(true);
   });
 });
+
+describe("localized parse errors", () => {
+  it("uses the given message table and Japanese by default", async () => {
+    const { MESSAGES, messagesFor } = await import("../src/messages");
+    expect(parseSpec("0 9 * *", 1, NOW).error).toBe(MESSAGES.ja.fieldCount("0 9 * *", 4));
+    expect(parseSpec("0 9 * *", 1, NOW, MESSAGES.en).error).toBe('A cron expression has 5 fields: minute hour day month weekday ("0 9 * *" has 4)');
+    expect(parseSpec("0 9 * * * timezone=Mars/Base", 1, NOW, messagesFor("zh-CN")).error).toBe("未知的时区：Mars/Base（例如 Asia/Tokyo、UTC）");
+    expect(parseSpec(`0 9 * * * inputs.a="x`, 1, NOW, messagesFor("ko")).error).toBe("닫히지 않은 따옴표가 있습니다");
+    expect(parseSpec("0 9 * * * color=red tz=", 1, NOW, messagesFor("vi")).error).toBe(
+      "Tùy chọn không xác định: color (dùng timezone=, ref= hoặc inputs.TÊN=) / timezone đang để trống",
+    );
+    expect(messagesFor("fr")).toBe(MESSAGES.en);
+    const wf = parseWorkflow("on:\n  #cf-cron: 0 9 * * *\njobs: {}\n", NOW, MESSAGES.en);
+    expect(wf.specs[0].error).toBe(MESSAGES.en.noWorkflowDispatch);
+    expect(parseWorkflow("on:\n  #cf-cron: 0 9 * * *\njobs: {}\n", NOW).specs[0].error).toBe(MESSAGES.ja.noWorkflowDispatch);
+  });
+  it("has every message in every language", async () => {
+    const { MESSAGES } = await import("../src/messages");
+    const keys = Object.keys(MESSAGES.ja).sort();
+    for (const table of Object.values(MESSAGES)) {
+      expect(Object.keys(table).sort()).toEqual(keys);
+      for (const v of Object.values(table)) expect(typeof v === "function" ? v("x", 1) : v).toBeTruthy();
+    }
+  });
+});

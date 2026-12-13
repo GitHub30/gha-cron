@@ -1,0 +1,328 @@
+// 简体中文。键与 en.mjs 一致。
+export default {
+  code: "zh",
+  htmlLang: "zh-CN",
+  intl: "zh-CN",
+  ogLocale: "zh_CN",
+  name: "简体中文",
+  flag: "cn",
+  tz: "Asia/Shanghai",
+  langNames: { en: "英语", ja: "日语", zh: "简体中文", ko: "韩语", vi: "越南语" },
+  langMenu: { label: "语言" },
+  skip: "跳到正文",
+  copy: "复制",
+  copied: "已复制",
+  copyFailed: "无法复制",
+
+  meta: {
+    title: "gha-cron：让 GitHub Actions 的 cron 准时运行",
+    description:
+      "GitHub Actions 的 schedule: 常常延迟几十分钟才开始运行。gha-cron 通过 Cloudflare Worker 在计划时间的第 0 秒发送 workflow_dispatch，支持时区和 1 分钟间隔。",
+    ogImageAlt: "gha-cron：让 GitHub Actions 的 cron 准时运行。工作流文件中的一行 #cf-cron。",
+    appDescription:
+      "一个 GitHub App 加 Cloudflare Worker：读取 GitHub Actions 工作流中的 #cf-cron 注释，并在计划那一分钟的第 0 秒发送 workflow_dispatch。",
+  },
+  nav: { label: "主导航", checker: "检查器", how: "工作原理", guide: "使用指南", faq: "常见问题" },
+  theme: { system: "主题：跟随系统", light: "主题：浅色", dark: "主题：深色" },
+  signIn: { long: "使用 GitHub 登录", short: "登录" },
+
+  hero: {
+    eyebrow: "GitHub App · Cloudflare Workers",
+    title: "让 GitHub Actions 的 cron *准时*运行",
+    lead:
+      "GitHub 的 `schedule:` 触发器经常延迟很多分钟才开始运行。gha-cron 读取工作流中的 `#cf-cron:` 注释，在计划那一分钟的第 0 秒，从 Cloudflare Worker 发送 `workflow_dispatch`。",
+    install: "安装 GitHub App",
+    try: "试用 cron 检查器",
+    signIn: "已经安装？[使用 GitHub 登录]({login})，查看你的计划任务。",
+    codeLabel: "包含 #cf-cron 行的工作流示例",
+    raceSlow: "中位数延迟 25 分 56 秒",
+    raceFast: "在第 0 秒发送",
+    raceSource: "`schedule:` 的延迟数据来自 2026 年 8 月为期 [10 天的测量]({bakeOff})。无论使用哪种触发方式，作业仍可能需要等待空闲的运行器。",
+  },
+
+  features: {
+    kicker: "为什么选择 gha-cron",
+    title: "值得信赖的计划任务",
+    items: [
+      {
+        icon: "clock",
+        title: "精确到分钟",
+        text: "Worker 每分钟运行一次，等到第 0 秒再发送 `workflow_dispatch`。可以每分钟运行一次；`schedule:` 最短间隔为 5 分钟。",
+      },
+      {
+        icon: "globe",
+        title: "使用你的时区",
+        text: "用 `timezone=` 指定任意 IANA 时区，例如 `Asia/Shanghai`。自动处理夏令时。未指定时使用 UTC。",
+      },
+      {
+        icon: "shield",
+        title: "无需管理令牌",
+        text: "它是一个 GitHub App，使用短期令牌，只需三项权限：Actions: write、Contents: read 和 Metadata: read。不需要个人访问令牌或密钥。",
+      },
+      {
+        icon: "pulse",
+        title: "历史记录与延迟",
+        text: "登录后可以查看每个计划任务的下次运行、上次结果、发送延迟以及最近 20 次运行，并附有日志链接。",
+      },
+    ],
+  },
+
+  dash: { title: "你的计划任务", showAll: "显示没有 cron 的仓库", reload: "刷新", addRepos: "添加仓库" },
+
+  checker: {
+    kicker: "无需登录",
+    title: "cron 检查器",
+    lead: "检查一行 `#cf-cron:`，并预览接下来的运行时间。全部在浏览器中完成，不会发送任何数据。",
+    example: "0 9 * * 1-5 timezone=Asia/Shanghai",
+    button: "检查",
+    hint: "先写 cron 表达式，然后可选 `timezone=`、`ref=` 和 `inputs.名称=值`。时间按计划任务的时区显示。",
+    runs: "接下来 8 次运行",
+    noscript: "请启用 JavaScript 以查看接下来的运行时间。",
+    snippet: "工作流代码片段",
+  },
+
+  how: {
+    kicker: "工作原理",
+    title: "三步完成设置",
+    lead: "你的工作流仍是普通的 GitHub Actions 工作流，gha-cron 只负责计时。",
+    steps: [
+      { title: "安装 GitHub App", text: "选择仓库。该 App 只读取工作流文件并启动工作流，无法修改你的代码。" },
+      { title: "添加一行 `#cf-cron:`", text: "写在 `on:` 下面、`workflow_dispatch:` 旁边。它是 YAML 注释，GitHub 会忽略它，只有 gha-cron 会读取。" },
+      { title: "推送到默认分支", text: "push Webhook 会让 gha-cron 在几秒内读取该文件。此后，Worker 会按计划发送 `workflow_dispatch`。" },
+    ],
+    underTitle: "内部机制",
+    under: [
+      "Cloudflare Worker 由 Cron Trigger（`* * * * *`）驱动，发送前会先在 D1 数据库中锁定到期的计划任务，因此同一次运行绝不会发送两次。",
+      "Cloudflare 在每分钟的固定秒数启动 Worker。如果下一分钟有计划运行，Worker 会等到第 0 秒再发送。",
+      "如果错过了运行（例如发生故障时），错过的多次运行会合并为一次。晚于计划时间超过 1 小时的运行会被跳过。",
+      "Webhook 会同步各种变化（push、安装、仓库重命名、默认分支变更），每天一次的重新扫描会补上遗漏。",
+      "在 Cloudflare 免费套餐下，Worker 每分钟可发送约 40 次。超出的部分会在下一分钟发送。",
+    ],
+  },
+
+  guide: {
+    kicker: "使用指南",
+    title: "编写 #cf-cron 行",
+    lead: "每行一个计划任务。一个工作流文件中可以写任意多行。",
+    exampleTitle: "示例",
+    notes: [
+      "工作流需要 `workflow_dispatch:` 触发器。没有它时，仪表板会显示错误。",
+      "与 `schedule:` 一样，只有**默认分支**上的工作流文件才会生效：`.github/workflows/*.yml` 和 `*.yaml`。",
+      "从 `schedule:` 迁移？请删除 `schedule:` 部分，否则工作流会运行两次。",
+      "在这些运行中，`github.event_name` 为 `workflow_dispatch`，`github.event.schedule` 为空。请改用 `inputs.名称=` 传递值。",
+    ],
+    syntaxTitle: "语法",
+    syntax: "#cf-cron: <cron> [timezone=地区/城市] [ref=分支] [inputs.名称=值 …]",
+    table: [
+      {
+        k: "cron",
+        v: "五个字段：分钟、小时、日期、月份、星期，例如 `*/15 9-18 * * 1-5`。也可以使用 `@hourly`、`@daily`、`@weekly`、`@monthly`、`@yearly`、`L`（每月最后一天）和 `MON#2`（第 2 个周一）。同时指定日期和星期时，满足其一即运行（与标准 cron 相同）。",
+      },
+      { k: "`timezone=` 或 `tz=`", v: "IANA 时区，例如 `Asia/Shanghai`。默认：`UTC`。自动处理夏令时。" },
+      { k: "`ref=`", v: "要运行的分支或标签。默认：默认分支。" },
+      {
+        k: "`inputs.名称=值`",
+        v: "传给工作流 `workflow_dispatch` inputs 的值，最多 25 个。含空格的值请加引号：`inputs.msg=\"hello world\"`。每个 input 都必须在工作流中声明，否则 GitHub 会拒绝运行。",
+      },
+    ],
+    examplesTitle: "更多示例",
+    examplesHead: ["行", "含义"],
+  },
+
+  compare: {
+    kicker: "对比",
+    title: "gha-cron 与 GitHub 的 schedule 触发器",
+    lead: "两者都在 GitHub 的运行器上运行同样的工作流，区别在于由谁来掌握时间。",
+    head: ["项目", "GitHub `schedule:`", "gha-cron"],
+    rows: [
+      ["开始时间", "经常延迟。在 2026 年 8 月为期 10 天的测试中：中位数 25 分 56 秒，最长超过 10 小时。", false, "在计划那一分钟的第 0 秒发送 `workflow_dispatch`。仪表板会显示每次运行的延迟。", true],
+      ["高峰时段", "高负载时段（例如每个整点）延迟最严重，排队中的作业可能被丢弃。", false, "无论 GitHub 调度器负载如何，Worker 都会在计划的那一秒发送。", true],
+      ["最短间隔", "5 分钟", false, "1 分钟", true],
+      ["时区", "`timezone:`（2026 年 3 月起）", true, "`timezone=`，支持任意 IANA 时区", true],
+      ["不活跃的公开仓库", "60 天没有活动后，计划工作流会被禁用。", false, "不受影响：工作流中没有 `schedule:` 触发器。", true],
+      ["运行历史", "只能在 Actions 标签页看到运行记录，不显示延迟", false, "在仪表板上查看下次运行、延迟和最近 20 次运行", true],
+    ],
+    sources:
+      "来源：[GitHub Docs: schedule]({ghDocsSchedule})、[GitHub Changelog（2026 年 3 月）]({ghChangelogTz})、[Joseph Lorenzo Hall，“A Small Bake-Off for Unreliable GitHub Scheduling”]({bakeOff})。",
+  },
+
+  faq: {
+    kicker: "常见问题",
+    title: "问题与解答",
+    items: [
+      {
+        q: "为什么我的 GitHub Actions 计划任务会延迟运行？",
+        a: [
+          "GitHub 会把计划运行放入队列，在有余力时启动。其文档指出，在高负载时段（尤其是每个整点）运行可能会延迟，排队中的作业也可能被丢弃。",
+          "在 2026 年 8 月为期 10 天的测试中，`schedule:` 运行的开始时间中位数延迟 25 分 56 秒，最慢的一次延迟超过 10 小时（[测量结果]({bakeOff})）。",
+        ],
+      },
+      {
+        q: "gha-cron 如何准时启动工作流？",
+        a: [
+          "Cloudflare Worker 每分钟运行一次。计划任务到期时，它会等到第 0 秒，然后调用 GitHub 的 `workflow_dispatch` API 启动该工作流，因此运行不必在计划运行的队列中等待。",
+          "与任何作业一样，它仍可能需要等待空闲的运行器。",
+        ],
+      },
+      {
+        q: "我需要如何修改工作流？",
+        a: [
+          "在 `on:` 下添加一行 `#cf-cron:`，确认工作流包含 `workflow_dispatch:` 触发器，然后推送到默认分支。例如：`#cf-cron: 0 9 * * 1-5 timezone=Asia/Shanghai`。",
+          "如果工作流中还有 `schedule:`，请将其删除，否则会运行两次。",
+        ],
+      },
+      {
+        q: "可以每分钟运行一次吗？",
+        a: [
+          "可以：`#cf-cron: * * * * *`。GitHub 的 `schedule:` 最多每 5 分钟运行一次。",
+          "请留意 Actions 分钟数：在私有仓库中，每个作业至少按 1 分钟计费，因此每分钟运行一次每天至少消耗 1,440 分钟。",
+        ],
+      },
+      {
+        q: "时区和夏令时如何处理？",
+        a: ["用 `timezone=`（或 `tz=`）指定 IANA 名称，例如 `timezone=Europe/London`。时间按该时区的时钟计算，包括夏令时的切换。未指定时使用 UTC。"],
+      },
+      {
+        q: "GitHub App 需要哪些权限？",
+        a: [
+          "Actions: write（启动工作流）、Contents: read（读取工作流文件）和 Metadata: read。它会接收 push 和 repository 事件，以便发现工作流的变化。",
+          "它无法修改你的代码、Issue 或设置，并且由你选择它能访问哪些仓库。",
+        ],
+      },
+      {
+        q: "我的登录令牌保存在哪里？",
+        a: [
+          "只保存在浏览器的 localStorage 中。令牌通过 URL 片段（浏览器不会发送给服务器的部分）传回，只用于仪表板调用 GitHub API 和 gha-cron Worker。退出登录时会在 GitHub 上将其撤销。",
+          "计划运行不会使用它。Worker 使用 GitHub App 的短期安装令牌。",
+        ],
+      },
+      {
+        q: "运行记录中显示的执行者是谁？",
+        a: ["计划运行由 GitHub App 启动，因此执行者是它的机器人账号 `actions-cron[bot]`。在仪表板上通过“立即运行”启动的运行使用你自己的账号。"],
+      },
+      {
+        q: "错过运行会怎样？",
+        a: ["如果 Worker 无法运行（例如发生故障时），某个计划任务错过的多次运行会合并为一次。晚于计划时间超过 1 小时的运行会被跳过，并在历史记录中标记为已跳过。"],
+      },
+      {
+        q: "可以传递 inputs 或在其他分支上运行吗？",
+        a: [
+          "可以。`inputs.名称=值` 用于传递 `workflow_dispatch` 的 inputs（最多 25 个；含空格的值请加引号），`ref=` 用于选择分支或标签。每个 input 都需要在工作流的 `workflow_dispatch:` 下声明。",
+        ],
+      },
+      {
+        q: "支持私有仓库吗？",
+        a: ["支持。在私有仓库上安装 GitHub App 后，用法完全相同。"],
+      },
+      {
+        q: "可以自己部署一套吗？",
+        a: [
+          "可以。[源代码]({repo})公开在 GitHub 上：包括 Cloudflare Worker、D1 数据库和本网站。部署 Worker 后，打开它的 `/setup` 页面创建你自己的 GitHub App，再把网站指向你的 Worker 即可。",
+        ],
+      },
+    ],
+  },
+
+  cta: {
+    title: "让计划任务准时运行",
+    text: "安装 GitHub App，添加一行注释，然后 push。",
+    install: "安装 GitHub App",
+    source: "查看源代码",
+  },
+
+  footer: {
+    tagline: "通过 Cloudflare Worker，按计划准时运行你的 GitHub Actions 工作流。",
+    project: "项目",
+    source: "源代码",
+    app: "GitHub App",
+    llms: "llms.txt（供 AI 工具使用）",
+    article: "介绍文章（日语）",
+    installApp: "将本网站安装为应用",
+    languages: "语言",
+    updated: "更新于 {date}",
+    trademark: "GitHub 和 GitHub Actions 是 GitHub, Inc. 的商标。Cloudflare 是 Cloudflare, Inc. 的商标。gha-cron 与二者均无关联。",
+  },
+
+  app: {
+    valid: "有效",
+    error: "错误",
+    yourTime: "本地时间：{time}",
+    signOut: "退出登录",
+    signedOut: "已退出登录。",
+    account: "已以 {login} 身份登录。打开 GitHub 个人主页",
+    signedIn: "已登录",
+    installed: "已安装 GitHub App。正在读取你的工作流…",
+    loginFailed: "无法登录：{error}",
+    expired: "你的登录已过期。",
+    signInAgain: "重新登录",
+    cannotConnect: "无法连接到 gha-cron Worker（{url}）。",
+    loading: "加载中…",
+    noInstall: "你的账号上还没有安装 GitHub App。",
+    install: "安装 GitHub App",
+    allRepos: "所有仓库",
+    selectedRepos: "所选仓库",
+    repoCount: { other: "{n} 个仓库" },
+    suspended: "已暂停",
+    installSettings: "安装设置",
+    hiddenRepos: { other: "已隐藏 {n} 个没有 cron 的仓库。" },
+    partial: "仓库较多，仅显示其中一部分。",
+    noCronYet: "还没有包含 #cf-cron 行的工作流。请参考下面的使用指南添加一行并推送。",
+    noCronRepo: "没有包含 #cf-cron 行的工作流。",
+    readingWorkflows: "正在读取工作流…",
+    private: "私有",
+    archived: "已归档",
+    branchTitle: "运行的分支（默认分支）",
+    syncError: "同步错误",
+    syncPending: "等待同步",
+    synced: "同步于 {time}",
+    resync: "重新同步",
+    resyncTitle: "立即重新读取工作流文件",
+    syncing: "同步中…",
+    resynced: "已重新同步 {repo}。",
+    resyncFailed: "无法重新同步：{error}",
+    unknownError: "未知错误",
+    colWorkflow: "工作流",
+    colSchedule: "计划",
+    colNext: "下次运行",
+    colLast: "上次运行",
+    colActions: "操作",
+    runNow: "立即运行",
+    runNowTitle: "以你的身份立即发送 workflow_dispatch",
+    noWrite: "你没有此仓库的写入权限。",
+    fixFirst: "修复错误后即可运行。",
+    confirmRun: "现在运行 {repo} 中的 {file} 吗？",
+    started: "已开始运行。",
+    openLog: "打开运行日志",
+    runFailed: "无法运行：{error}",
+    noUpcoming: "没有计划的运行",
+    laterRuns: "之后的运行",
+    history: "历史记录（{n}）",
+    manual: "手动",
+    late: "延迟 {d}",
+    log: "日志",
+    runLog: "运行日志",
+    notRunYet: "尚未运行",
+    noScheduledRunYet: "尚无计划运行",
+    ok: "成功",
+    skipped: "已跳过",
+    failed: "失败",
+    activeSchedules: "有效的计划任务",
+    errorSchedules: "有错误的计划任务",
+    nextUp: "下一个：{name}",
+    avgDelay: { other: "平均延迟（最近 {n} 次）" },
+    server: {
+      signInRequired: "请登录。",
+      sessionExpired: "你的登录已过期，请重新登录。",
+      appNotConfigured: "GitHub App 尚未设置（请在 Worker 上打开 /setup）。",
+      noRepoAccess: "你无法访问此仓库。",
+      repoNotFound: "找不到该仓库。请确认已在其上安装 GitHub App。",
+      scheduleNotFound: "找不到该计划任务。",
+      scheduleHasError: "此计划任务有错误：{error}",
+      defaultBranchUnknown: "默认分支未知。请重新同步该仓库。",
+      repoAccessFailed: "无法访问该仓库：{error}",
+      skipSuspended: "已跳过：安装已暂停。",
+      skipArchived: "已跳过：仓库已归档。",
+      skipLate: "已跳过：已超过计划时间 1 小时以上。",
+    },
+  },
+};

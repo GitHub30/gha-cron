@@ -1,0 +1,82 @@
+{
+  "id": "/gha-cron/",
+  "name": "gha-cron",
+  "short_name": "gha-cron",
+  "description": "一个 GitHub App 加 Cloudflare Worker：读取 GitHub Actions 工作流中的 #cf-cron 注释，并在计划那一分钟的第 0 秒发送 workflow_dispatch。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/gha-cron/zh/",
+  "scope": "/gha-cron/",
+  "display": "standalone",
+  "background_color": "#f7f8fc",
+  "theme_color": "#4f46e5",
+  "categories": [
+    "developer",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/gha-cron/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gha-cron/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gha-cron/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/gha-cron/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "检查器",
+      "url": "/gha-cron/zh/#checker",
+      "icons": [
+        {
+          "src": "/gha-cron/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "使用指南",
+      "url": "/gha-cron/zh/#guide",
+      "icons": [
+        {
+          "src": "/gha-cron/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/gha-cron/screenshots/zh-wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "gha-cron：让 GitHub Actions 的 cron 准时运行"
+    },
+    {
+      "src": "/gha-cron/screenshots/zh-narrow.jpg",
+      "sizes": "750x1334",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "gha-cron：让 GitHub Actions 的 cron 准时运行"
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+# gha-cron — run GitHub Actions cron on time
+
+> A GitHub App with a Cloudflare Worker that reads #cf-cron comments in your GitHub Actions workflows and sends workflow_dispatch on schedule, at second 0 of the minute.
+
+Last updated: 2026-12-13. Page: https://github30.github.io/gha-cron/ (also in Japanese, Chinese (Simplified), Korean, Vietnamese).
+
+GitHub's `schedule:` trigger often starts runs many minutes late. gha-cron reads a `#cf-cron:` comment in your workflow and sends `workflow_dispatch` at second 0 of the scheduled minute, from a Cloudflare Worker.
+
+## Why
+
+- **On the minute**: The Worker runs every minute and waits for second 0 before it sends `workflow_dispatch`. You can schedule every minute; `schedule:` allows every 5 minutes at most.
+- **Your time zone**: Add `timezone=` with any IANA zone, such as `Europe/Berlin`. Daylight saving time is handled. Without it, times are in UTC.
+- **No tokens to manage**: It's a GitHub App with short-lived tokens and three permissions: Actions: write, Contents: read and Metadata: read. No personal access tokens or secrets.
+- **History and delays**: Sign in to see each schedule's next run, last result, how late it was sent and its last 20 runs, with links to the logs.
+
+## How it works
+
+1. **Install the GitHub App**: Choose the repositories. The App reads workflow files and starts workflows; it can't change your code.
+2. **Add a #cf-cron: line**: Put it under `on:`, next to `workflow_dispatch:`. It's a YAML comment, so GitHub ignores it and only gha-cron reads it.
+3. **Push to the default branch**: A push webhook makes gha-cron read the file within seconds. From then on, the Worker sends `workflow_dispatch` on schedule.
+
+- A Cloudflare Worker with a Cron Trigger (`* * * * *`) claims each due schedule in a D1 database before sending, so a run is never sent twice.
+- Cloudflare starts the Worker at a fixed second of each minute. When a run is due at the next minute, the Worker waits until second 0 and sends it then.
+- Missed runs, for example during an outage, are merged into one run. Runs more than 1 hour late are skipped.
+- Webhooks keep the list current (pushes, installs, renamed repositories, changed default branches), and a daily rescan catches anything missed.
+- On the free Cloudflare plan, the Worker sends about 40 dispatches a minute. Any more are sent the next minute.
+
+## Guide
+
+```yaml
+name: nightly
+on:
+  #cf-cron: 0 9 * * 1-5 timezone=America/New_York
+  #cf-cron: 0 21 * * * timezone=America/New_York inputs.mode=night
+  workflow_dispatch:
+    inputs:
+      mode: { default: day }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "mode=${{ inputs.mode }}"
+```
+
+- The workflow needs a `workflow_dispatch:` trigger. Without it, the dashboard shows an error.
+- Like `schedule:`, only workflow files on the **default branch** count: `.github/workflows/*.yml` and `*.yaml`.
+- Moving from `schedule:`? Delete the `schedule:` block, or the workflow runs twice.
+- In these runs, `github.event_name` is `workflow_dispatch` and `github.event.schedule` is empty. Pass values with `inputs.NAME=` instead.
+
+### Syntax
+
+`#cf-cron: <cron> [timezone=Area/City] [ref=branch] [inputs.NAME=value …]`
+
+- cron: Five fields: minute, hour, day of month, month, day of week, such as `*/15 9-18 * * 1-5`. You can also use `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `L` (last day of the month) and `MON#2` (2nd Monday). If you set both a day of month and a day of week, either one matches, as in standard cron.
+- `timezone=` or `tz=`: An IANA time zone, such as `Asia/Tokyo`. Default: `UTC`. Daylight saving time is handled.
+- `ref=`: The branch or tag to run. Default: the default branch.
+- `inputs.NAME=value`: Values for the workflow's `workflow_dispatch` inputs, up to 25. Quote values with spaces: `inputs.msg="hello world"`. Declare each input in the workflow, or GitHub rejects the run.
+
+### Examples
+
+- `#cf-cron: 0 9 * * 1-5 timezone=America/New_York` — At 09:00, on weekdays (America/New_York)
+- `#cf-cron: */15 9-18 * * 1-5` — Every 15 minutes, 09:00–18:59, on weekdays (UTC)
+- `#cf-cron: 0 10 * * MON#2 timezone=America/New_York` — At 10:00, on the 2nd Monday of the month (America/New_York)
+- `#cf-cron: 0 0 L * * timezone=America/New_York ref=release` — At 00:00, on the last day of the month (America/New_York)
+- `#cf-cron: @daily inputs.target="all users"` — At 00:00, every day (UTC)
+
+## gha-cron compared with GitHub's schedule: trigger
+
+| Feature | GitHub `schedule:` | gha-cron |
+| --- | --- | --- |
+| Start time | Often late. In a 10-day test in August 2026: median 25 min 56 s, worst more than 10 hours. | `workflow_dispatch` is sent at second 0 of the scheduled minute. The dashboard shows each run's delay. |
+| Busy times | Delays are worst at times of high load, such as the start of every hour, and queued jobs may be dropped. | The Worker sends at the scheduled second, whatever the load on GitHub's scheduler. |
+| Shortest interval | 5 minutes | 1 minute |
+| Time zones | `timezone:` (since March 2026) | `timezone=` with any IANA zone |
+| Inactive public repositories | Scheduled workflows are disabled after 60 days without activity. | Not affected: the workflow has no `schedule:` trigger. |
+| Run history | Runs in the Actions tab, without the delay | Next run, delay and the last 20 runs on the dashboard |
+
+Sources: [GitHub Docs: schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule), [GitHub Changelog, March 2026](https://github.blog/changelog/2026-03-19-github-actions-late-march-2026-updates/), [Joseph Lorenzo Hall, “A Small Bake-Off for Unreliable GitHub Scheduling”](https://josephhall.org/blog/small-bake-off/).
+
+## FAQ
+
+### Why does my GitHub Actions schedule run late?
+
+GitHub queues scheduled runs and starts them when it can. Its documentation says runs may be delayed at times of high load, especially at the start of every hour, and that queued jobs may be dropped.
+
+In a 10-day test in August 2026, `schedule:` runs started a median of 25 min 56 s late, and the worst one started more than 10 hours late ([measurements](https://josephhall.org/blog/small-bake-off/)).
+
+### How does gha-cron start workflows on time?
+
+A Cloudflare Worker runs every minute. When a schedule is due, it waits until second 0 and calls GitHub's `workflow_dispatch` API for that workflow, so the run doesn't wait in the queue for scheduled runs.
+
+Like any job, it can still wait for a free runner.
+
+### What do I change in my workflow?
+
+Add a `#cf-cron:` line under `on:`, make sure the workflow has a `workflow_dispatch:` trigger, and push it to the default branch. For example: `#cf-cron: 0 9 * * 1-5 timezone=America/New_York`.
+
+If the workflow also has `schedule:`, remove it, or it runs twice.
+
+### Can I run a workflow every minute?
+
+Yes: `#cf-cron: * * * * *`. GitHub's `schedule:` runs at most every 5 minutes.
+
+Check your Actions minutes: in private repositories each job is billed as at least one minute, so a job every minute uses at least 1,440 minutes a day.
+
+### How do time zones and daylight saving time work?
+
+Add `timezone=` (or `tz=`) with an IANA name, such as `timezone=Europe/London`. Times follow that zone's clock, including daylight saving time changes. Without it, times are in UTC.
+
+### Which permissions does the GitHub App ask for?
+
+Actions: write (to start workflows), Contents: read (to read workflow files) and Metadata: read. It receives push and repository events so it notices changed workflows.
+
+It can't change your code, issues or settings, and you choose the repositories it can see.
+
+### Where is my sign-in token stored?
+
+Only in your browser's local storage. It arrives in the URL fragment, which browsers don't send to servers, and it's only used for the dashboard's calls to the GitHub API and the gha-cron Worker. Signing out revokes it at GitHub.
+
+Scheduled runs don't use it. The Worker uses the GitHub App's short-lived installation tokens.
+
+### Who is shown as the actor of the runs?
+
+Scheduled runs are started by the GitHub App, so the actor is its bot account, `actions-cron[bot]`. Runs you start with “Run now” on the dashboard use your own account.
+
+### What happens if a run is missed?
+
+If the Worker couldn't run, for example during an outage, the missed runs of a schedule are merged into one run. Runs more than 1 hour late are skipped and shown as skipped in the history.
+
+### Can I pass inputs or run another branch?
+
+Yes. `inputs.NAME=value` passes `workflow_dispatch` inputs (up to 25; quote values with spaces), and `ref=` picks a branch or tag. Declare each input under `workflow_dispatch:` in the workflow.
+
+### Does it work with private repositories?
+
+Yes. Install the GitHub App on them, and they work the same way.
+
+### Can I run my own copy?
+
+Yes. The [source code](https://github.com/GitHub30/gha-cron) is on GitHub: a Cloudflare Worker with a D1 database, and this site. Deploy the Worker, open its `/setup` page to create your own GitHub App, and point the site at your Worker.
+
+## Links
+
+- Install: https://github.com/apps/actions-cron/installations/new
+- Source code: https://github.com/GitHub30/gha-cron
+- Agent skill: https://github30.github.io/gha-cron/skill/SKILL.md

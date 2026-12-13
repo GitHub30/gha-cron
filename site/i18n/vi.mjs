@@ -1,0 +1,328 @@
+// Tiếng Việt. Các khóa giống en.mjs.
+export default {
+  code: "vi",
+  htmlLang: "vi",
+  intl: "vi-VN",
+  ogLocale: "vi_VN",
+  name: "Tiếng Việt",
+  flag: "vn",
+  tz: "Asia/Ho_Chi_Minh",
+  langNames: { en: "Tiếng Anh", ja: "Tiếng Nhật", zh: "Tiếng Trung (Giản thể)", ko: "Tiếng Hàn", vi: "Tiếng Việt" },
+  langMenu: { label: "Ngôn ngữ" },
+  skip: "Chuyển đến nội dung",
+  copy: "Sao chép",
+  copied: "Đã sao chép",
+  copyFailed: "Không sao chép được",
+
+  meta: {
+    title: "gha-cron: chạy cron của GitHub Actions đúng giờ",
+    description:
+      "Các lần chạy schedule: của GitHub Actions thường bắt đầu trễ hàng chục phút. gha-cron gửi workflow_dispatch vào giây 0 từ Cloudflare Worker, hỗ trợ múi giờ và chu kỳ 1 phút.",
+    ogImageAlt: "gha-cron: chạy cron của GitHub Actions đúng giờ. Một dòng #cf-cron trong tệp workflow.",
+    appDescription:
+      "GitHub App kèm Cloudflare Worker, đọc chú thích #cf-cron trong workflow GitHub Actions và gửi workflow_dispatch theo lịch, vào giây 0 của phút đã hẹn.",
+  },
+  nav: { label: "Điều hướng chính", checker: "Kiểm tra", how: "Cách hoạt động", guide: "Hướng dẫn", faq: "Hỏi đáp" },
+  theme: { system: "Giao diện: theo hệ thống", light: "Giao diện: sáng", dark: "Giao diện: tối" },
+  signIn: { long: "Đăng nhập bằng GitHub", short: "Đăng nhập" },
+
+  hero: {
+    eyebrow: "GitHub App · Cloudflare Workers",
+    title: "Chạy cron của GitHub Actions *đúng giờ*",
+    lead:
+      "Trigger `schedule:` của GitHub thường bắt đầu lần chạy trễ nhiều phút. gha-cron đọc chú thích `#cf-cron:` trong workflow của bạn và gửi `workflow_dispatch` vào giây 0 của phút đã hẹn, từ một Cloudflare Worker.",
+    install: "Cài GitHub App",
+    try: "Dùng thử trình kiểm tra cron",
+    signIn: "Đã cài rồi? [Đăng nhập bằng GitHub]({login}) để xem các lịch của bạn.",
+    codeLabel: "Ví dụ workflow có dòng #cf-cron",
+    raceSlow: "trễ trung vị 25 phút 56 giây",
+    raceFast: "gửi vào giây 0",
+    raceSource: "Độ trễ của `schedule:` lấy từ [đợt đo 10 ngày]({bakeOff}) vào tháng 8/2026. Dù dùng trigger nào, job vẫn có thể phải chờ runner rảnh.",
+  },
+
+  features: {
+    kicker: "Vì sao chọn gha-cron",
+    title: "Lịch chạy đáng tin cậy",
+    items: [
+      {
+        icon: "clock",
+        title: "Chính xác từng phút",
+        text: "Worker chạy mỗi phút và chờ đến giây 0 rồi mới gửi `workflow_dispatch`. Bạn có thể lên lịch mỗi phút; `schedule:` chỉ cho phép tối thiểu 5 phút.",
+      },
+      {
+        icon: "globe",
+        title: "Theo múi giờ của bạn",
+        text: "Thêm `timezone=` với bất kỳ múi giờ IANA nào, như `Asia/Ho_Chi_Minh`. Giờ mùa hè được xử lý. Nếu không ghi, thời gian tính theo UTC.",
+      },
+      {
+        icon: "shield",
+        title: "Không cần quản lý token",
+        text: "Đây là GitHub App dùng token ngắn hạn với ba quyền: Actions: write, Contents: read và Metadata: read. Không cần personal access token hay secret.",
+      },
+      {
+        icon: "pulse",
+        title: "Lịch sử và độ trễ",
+        text: "Đăng nhập để xem lần chạy tiếp theo, kết quả gần nhất, độ trễ khi gửi và 20 lần chạy gần nhất của từng lịch, kèm liên kết đến log.",
+      },
+    ],
+  },
+
+  dash: { title: "Lịch của bạn", showAll: "Hiện cả repository không có cron", reload: "Tải lại", addRepos: "Thêm repository" },
+
+  checker: {
+    kicker: "Không cần đăng nhập",
+    title: "Trình kiểm tra cron",
+    lead: "Kiểm tra một dòng `#cf-cron:` và xem trước các lần chạy tiếp theo. Mọi thứ chạy trong trình duyệt, không gửi dữ liệu đi đâu.",
+    example: "0 9 * * 1-5 timezone=Asia/Ho_Chi_Minh",
+    button: "Kiểm tra",
+    hint: "Biểu thức cron, sau đó (tùy chọn) `timezone=`, `ref=` và `inputs.NAME=value`. Thời gian hiển thị theo múi giờ của lịch.",
+    runs: "8 lần chạy tiếp theo",
+    noscript: "Hãy bật JavaScript để xem các lần chạy tiếp theo.",
+    snippet: "Đoạn workflow",
+  },
+
+  how: {
+    kicker: "Cách hoạt động",
+    title: "Thiết lập trong ba bước",
+    lead: "Workflow của bạn vẫn là workflow GitHub Actions bình thường. gha-cron chỉ đóng vai trò chiếc đồng hồ.",
+    steps: [
+      { title: "Cài GitHub App", text: "Chọn các repository. App đọc tệp workflow và khởi chạy workflow; nó không thể thay đổi mã của bạn." },
+      { title: "Thêm một dòng `#cf-cron:`", text: "Đặt dưới `on:`, cạnh `workflow_dispatch:`. Đây là chú thích YAML nên GitHub bỏ qua, chỉ gha-cron đọc." },
+      { title: "Push lên nhánh mặc định", text: "Webhook push giúp gha-cron đọc tệp trong vài giây. Từ đó, Worker gửi `workflow_dispatch` theo lịch." },
+    ],
+    underTitle: "Bên trong",
+    under: [
+      "Cloudflare Worker chạy bằng Cron Trigger (`* * * * *`) giữ chỗ cho từng lịch đến hạn trong cơ sở dữ liệu D1 trước khi gửi, nên một lần chạy không bao giờ bị gửi hai lần.",
+      "Cloudflare khởi động Worker vào một giây cố định của mỗi phút. Khi có lần chạy đến hạn ở phút tiếp theo, Worker chờ đến giây 0 rồi gửi.",
+      "Các lần chạy bị lỡ, ví dụ khi có sự cố, được gộp thành một lần. Lần chạy trễ hơn 1 giờ sẽ bị bỏ qua.",
+      "Webhook giúp danh sách luôn cập nhật (push, cài đặt, đổi tên repository, đổi nhánh mặc định), và mỗi ngày quét lại một lần để bắt những gì bị sót.",
+      "Với gói miễn phí của Cloudflare, Worker gửi được khoảng 40 lần mỗi phút. Phần vượt quá sẽ được gửi ở phút sau.",
+    ],
+  },
+
+  guide: {
+    kicker: "Hướng dẫn",
+    title: "Viết dòng #cf-cron",
+    lead: "Mỗi dòng là một lịch. Một tệp workflow có thể có bao nhiêu dòng cũng được.",
+    exampleTitle: "Ví dụ",
+    notes: [
+      "Workflow cần trigger `workflow_dispatch:`. Nếu thiếu, bảng điều khiển sẽ báo lỗi.",
+      "Giống `schedule:`, chỉ các tệp workflow trên **nhánh mặc định** được tính: `.github/workflows/*.yml` và `*.yaml`.",
+      "Chuyển từ `schedule:` sang? Hãy xóa phần `schedule:`, nếu không workflow sẽ chạy hai lần.",
+      "Trong các lần chạy này, `github.event_name` là `workflow_dispatch` và `github.event.schedule` trống. Hãy truyền giá trị bằng `inputs.NAME=`.",
+    ],
+    syntaxTitle: "Cú pháp",
+    syntax: "#cf-cron: <cron> [timezone=Area/City] [ref=branch] [inputs.NAME=value …]",
+    table: [
+      {
+        k: "cron",
+        v: "Năm trường: phút, giờ, ngày trong tháng, tháng, thứ trong tuần, ví dụ `*/15 9-18 * * 1-5`. Cũng dùng được `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `L` (ngày cuối tháng) và `MON#2` (Thứ Hai thứ 2 của tháng). Nếu đặt cả ngày trong tháng lẫn thứ trong tuần, chỉ cần khớp một trong hai (như cron chuẩn).",
+      },
+      { k: "`timezone=` hoặc `tz=`", v: "Múi giờ IANA, như `Asia/Ho_Chi_Minh`. Mặc định: `UTC`. Giờ mùa hè được xử lý." },
+      { k: "`ref=`", v: "Nhánh hoặc tag để chạy. Mặc định: nhánh mặc định." },
+      {
+        k: "`inputs.NAME=value`",
+        v: "Giá trị cho các input `workflow_dispatch` của workflow, tối đa 25. Giá trị có khoảng trắng thì đặt trong dấu ngoặc kép: `inputs.msg=\"hello world\"`. Hãy khai báo từng input trong workflow, nếu không GitHub sẽ từ chối lần chạy.",
+      },
+    ],
+    examplesTitle: "Thêm ví dụ",
+    examplesHead: ["Dòng", "Ý nghĩa"],
+  },
+
+  compare: {
+    kicker: "So sánh",
+    title: "gha-cron và trigger schedule của GitHub",
+    lead: "Cả hai đều chạy cùng các workflow trên runner của GitHub. Khác biệt nằm ở việc ai giữ giờ.",
+    head: ["Tiêu chí", "GitHub `schedule:`", "gha-cron"],
+    rows: [
+      ["Thời điểm bắt đầu", "Thường trễ. Trong đợt thử 10 ngày vào tháng 8/2026: trung vị 25 phút 56 giây, tệ nhất hơn 10 giờ.", false, "`workflow_dispatch` được gửi vào giây 0 của phút đã hẹn. Bảng điều khiển hiển thị độ trễ của từng lần chạy.", true],
+      ["Giờ cao điểm", "Trễ nhiều nhất lúc tải cao, như đầu mỗi giờ, và job đang chờ có thể bị bỏ.", false, "Worker gửi đúng giây đã hẹn, bất kể bộ lập lịch của GitHub đang tải ra sao.", true],
+      ["Chu kỳ ngắn nhất", "5 phút", false, "1 phút", true],
+      ["Múi giờ", "`timezone:` (từ tháng 3/2026)", true, "`timezone=` với mọi múi giờ IANA", true],
+      ["Repository công khai không hoạt động", "Workflow theo lịch bị vô hiệu hóa sau 60 ngày không có hoạt động.", false, "Không bị ảnh hưởng: workflow không có trigger `schedule:`.", true],
+      ["Lịch sử chạy", "Chỉ có danh sách lần chạy trong tab Actions, không hiển thị độ trễ", false, "Lần chạy tiếp theo, độ trễ và 20 lần chạy gần nhất trên bảng điều khiển", true],
+    ],
+    sources:
+      "Nguồn: [GitHub Docs: schedule]({ghDocsSchedule}), [GitHub Changelog, tháng 3/2026]({ghChangelogTz}), [Joseph Lorenzo Hall, “A Small Bake-Off for Unreliable GitHub Scheduling”]({bakeOff}).",
+  },
+
+  faq: {
+    kicker: "Hỏi đáp",
+    title: "Câu hỏi thường gặp",
+    items: [
+      {
+        q: "Vì sao lịch chạy GitHub Actions của tôi bị trễ?",
+        a: [
+          "GitHub đưa các lần chạy theo lịch vào hàng đợi và khởi chạy khi có thể. Tài liệu của GitHub cho biết lần chạy có thể bị trễ khi tải cao, nhất là vào đầu mỗi giờ, và job trong hàng đợi có thể bị bỏ.",
+          "Trong đợt thử 10 ngày vào tháng 8/2026, các lần chạy `schedule:` bắt đầu trễ trung vị 25 phút 56 giây, và lần trễ nhất là hơn 10 giờ ([kết quả đo]({bakeOff})).",
+        ],
+      },
+      {
+        q: "gha-cron khởi chạy workflow đúng giờ bằng cách nào?",
+        a: [
+          "Một Cloudflare Worker chạy mỗi phút. Khi một lịch đến hạn, nó chờ đến giây 0 rồi gọi API `workflow_dispatch` của GitHub cho workflow đó, nên lần chạy không phải chờ trong hàng đợi dành cho các lần chạy theo lịch.",
+          "Như mọi job, nó vẫn có thể phải chờ runner rảnh.",
+        ],
+      },
+      {
+        q: "Tôi cần sửa gì trong workflow?",
+        a: [
+          "Thêm một dòng `#cf-cron:` dưới `on:`, đảm bảo workflow có trigger `workflow_dispatch:`, rồi push lên nhánh mặc định. Ví dụ: `#cf-cron: 0 9 * * 1-5 timezone=Asia/Ho_Chi_Minh`.",
+          "Nếu workflow còn có `schedule:`, hãy xóa nó, nếu không workflow sẽ chạy hai lần.",
+        ],
+      },
+      {
+        q: "Có thể chạy workflow mỗi phút không?",
+        a: [
+          "Có: `#cf-cron: * * * * *`. `schedule:` của GitHub chạy tối đa 5 phút một lần.",
+          "Hãy để ý số phút Actions: trong repository riêng tư, mỗi job được tính ít nhất một phút, nên chạy mỗi phút sẽ dùng ít nhất 1.440 phút mỗi ngày.",
+        ],
+      },
+      {
+        q: "Múi giờ và giờ mùa hè được xử lý thế nào?",
+        a: ["Thêm `timezone=` (hoặc `tz=`) với tên IANA, như `timezone=Europe/London`. Thời gian theo đồng hồ của múi giờ đó, kể cả khi chuyển giờ mùa hè. Nếu không ghi, thời gian tính theo UTC."],
+      },
+      {
+        q: "GitHub App yêu cầu những quyền gì?",
+        a: [
+          "Actions: write (để khởi chạy workflow), Contents: read (để đọc tệp workflow) và Metadata: read. App nhận các sự kiện push và repository để biết khi workflow thay đổi.",
+          "App không thể thay đổi mã, issue hay cài đặt của bạn, và bạn tự chọn những repository mà nó được xem.",
+        ],
+      },
+      {
+        q: "Token đăng nhập của tôi được lưu ở đâu?",
+        a: [
+          "Chỉ trong local storage của trình duyệt. Token được trả về qua fragment của URL (phần trình duyệt không gửi lên máy chủ) và chỉ dùng khi bảng điều khiển gọi API GitHub và Worker của gha-cron. Khi đăng xuất, token bị thu hồi trên GitHub.",
+          "Các lần chạy theo lịch không dùng token này. Worker dùng installation token ngắn hạn của GitHub App.",
+        ],
+      },
+      {
+        q: "Ai được hiển thị là người khởi chạy?",
+        a: ["Lần chạy theo lịch do GitHub App khởi chạy, nên người khởi chạy là tài khoản bot của nó, `actions-cron[bot]`. Lần chạy bạn bắt đầu bằng “Chạy ngay” trên bảng điều khiển dùng tài khoản của chính bạn."],
+      },
+      {
+        q: "Nếu lỡ một lần chạy thì sao?",
+        a: ["Nếu Worker không chạy được, ví dụ khi có sự cố, các lần chạy bị lỡ của một lịch được gộp thành một lần. Lần chạy trễ hơn 1 giờ sẽ bị bỏ qua và được ghi là đã bỏ qua trong lịch sử."],
+      },
+      {
+        q: "Có thể truyền input hoặc chạy nhánh khác không?",
+        a: [
+          "Có. `inputs.NAME=value` truyền input cho `workflow_dispatch` (tối đa 25; giá trị có khoảng trắng thì đặt trong ngoặc kép), và `ref=` chọn nhánh hoặc tag. Hãy khai báo từng input dưới `workflow_dispatch:` trong workflow.",
+        ],
+      },
+      {
+        q: "Có dùng được với repository riêng tư không?",
+        a: ["Có. Cài GitHub App lên các repository đó là chúng hoạt động giống hệt."],
+      },
+      {
+        q: "Tôi có thể tự vận hành một bản riêng không?",
+        a: [
+          "Có. [Mã nguồn]({repo}) công khai trên GitHub: một Cloudflare Worker với cơ sở dữ liệu D1, và trang web này. Hãy triển khai Worker, mở trang `/setup` của nó để tạo GitHub App của riêng bạn, rồi trỏ trang web đến Worker của bạn.",
+        ],
+      },
+    ],
+  },
+
+  cta: {
+    title: "Để lịch chạy luôn đúng giờ",
+    text: "Cài GitHub App, thêm một dòng chú thích rồi push.",
+    install: "Cài GitHub App",
+    source: "Xem mã nguồn",
+  },
+
+  footer: {
+    tagline: "Chạy workflow GitHub Actions theo lịch, đúng giờ, từ một Cloudflare Worker.",
+    project: "Dự án",
+    source: "Mã nguồn",
+    app: "GitHub App",
+    llms: "llms.txt (cho công cụ AI)",
+    article: "Bài viết (tiếng Nhật)",
+    installApp: "Cài trang này như ứng dụng",
+    languages: "Ngôn ngữ",
+    updated: "Cập nhật {date}",
+    trademark: "GitHub và GitHub Actions là nhãn hiệu của GitHub, Inc. Cloudflare là nhãn hiệu của Cloudflare, Inc. gha-cron không liên kết với bên nào.",
+  },
+
+  app: {
+    valid: "Hợp lệ",
+    error: "Lỗi",
+    yourTime: "Giờ của bạn: {time}",
+    signOut: "Đăng xuất",
+    signedOut: "Đã đăng xuất.",
+    account: "Đã đăng nhập với tên {login}. Mở hồ sơ GitHub",
+    signedIn: "Đã đăng nhập",
+    installed: "Đã cài GitHub App. Đang đọc các workflow của bạn…",
+    loginFailed: "Không đăng nhập được: {error}",
+    expired: "Phiên đăng nhập đã hết hạn.",
+    signInAgain: "Đăng nhập lại",
+    cannotConnect: "Không kết nối được đến Worker gha-cron ({url}).",
+    loading: "Đang tải…",
+    noInstall: "GitHub App chưa được cài trên tài khoản nào của bạn.",
+    install: "Cài GitHub App",
+    allRepos: "Tất cả repository",
+    selectedRepos: "Repository đã chọn",
+    repoCount: { other: "{n} repository" },
+    suspended: "Đã tạm dừng",
+    installSettings: "Cài đặt bản cài",
+    hiddenRepos: { other: "Đã ẩn {n} repository không có cron." },
+    partial: "Chỉ hiển thị một số repository vì có quá nhiều.",
+    noCronYet: "Chưa có workflow nào có dòng #cf-cron. Hãy thêm một dòng (xem hướng dẫn bên dưới) rồi push.",
+    noCronRepo: "Không có workflow nào có dòng #cf-cron.",
+    readingWorkflows: "Đang đọc workflow…",
+    private: "Riêng tư",
+    archived: "Đã lưu trữ",
+    branchTitle: "Nhánh được chạy (nhánh mặc định)",
+    syncError: "Lỗi đồng bộ",
+    syncPending: "Đang chờ đồng bộ",
+    synced: "Đồng bộ {time}",
+    resync: "Đồng bộ lại",
+    resyncTitle: "Đọc lại các tệp workflow ngay",
+    syncing: "Đang đồng bộ…",
+    resynced: "Đã đồng bộ lại {repo}.",
+    resyncFailed: "Không đồng bộ lại được: {error}",
+    unknownError: "lỗi không xác định",
+    colWorkflow: "Workflow",
+    colSchedule: "Lịch",
+    colNext: "Lần chạy tới",
+    colLast: "Lần chạy trước",
+    colActions: "Thao tác",
+    runNow: "Chạy ngay",
+    runNowTitle: "Gửi workflow_dispatch ngay bằng tài khoản của bạn",
+    noWrite: "Bạn không có quyền ghi vào repository này.",
+    fixFirst: "Sửa lỗi để có thể chạy.",
+    confirmRun: "Chạy {file} trong {repo} ngay bây giờ?",
+    started: "Đã bắt đầu chạy.",
+    openLog: "Mở log lần chạy",
+    runFailed: "Không chạy được: {error}",
+    noUpcoming: "Không có lần chạy sắp tới",
+    laterRuns: "Các lần sau",
+    history: "Lịch sử ({n})",
+    manual: "thủ công",
+    late: "trễ {d}",
+    log: "Log",
+    runLog: "Log lần chạy",
+    notRunYet: "Chưa chạy lần nào",
+    noScheduledRunYet: "Chưa có lần chạy theo lịch",
+    ok: "Thành công",
+    skipped: "Bỏ qua",
+    failed: "Thất bại",
+    activeSchedules: "Lịch đang hoạt động",
+    errorSchedules: "Lịch có lỗi",
+    nextUp: "Tiếp theo: {name}",
+    avgDelay: { other: "Độ trễ trung bình ({n} lần gần nhất)" },
+    server: {
+      signInRequired: "Vui lòng đăng nhập.",
+      sessionExpired: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+      appNotConfigured: "GitHub App chưa được thiết lập (/setup trên Worker).",
+      noRepoAccess: "Bạn không thể truy cập repository này.",
+      repoNotFound: "Không tìm thấy repository. Hãy kiểm tra xem GitHub App đã được cài trên đó chưa.",
+      scheduleNotFound: "Không tìm thấy lịch.",
+      scheduleHasError: "Lịch này có lỗi: {error}",
+      defaultBranchUnknown: "Không rõ nhánh mặc định. Hãy đồng bộ lại repository.",
+      repoAccessFailed: "Không truy cập được repository: {error}",
+      skipSuspended: "Bỏ qua: bản cài đang bị tạm dừng.",
+      skipArchived: "Bỏ qua: repository đã được lưu trữ.",
+      skipLate: "Bỏ qua: đã quá giờ hẹn hơn 1 giờ.",
+    },
+  },
+};

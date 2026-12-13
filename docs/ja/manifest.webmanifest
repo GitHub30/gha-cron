@@ -1,0 +1,82 @@
+{
+  "id": "/gha-cron/",
+  "name": "gha-cron",
+  "short_name": "gha-cron",
+  "description": "GitHub Actions のワークフローに書いた #cf-cron コメントを読み取り、予定時刻の0秒ちょうどに workflow_dispatch を送る GitHub App と Cloudflare Worker。",
+  "lang": "ja",
+  "dir": "ltr",
+  "start_url": "/gha-cron/ja/",
+  "scope": "/gha-cron/",
+  "display": "standalone",
+  "background_color": "#f7f8fc",
+  "theme_color": "#4f46e5",
+  "categories": [
+    "developer",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/gha-cron/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gha-cron/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gha-cron/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/gha-cron/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "チェッカー",
+      "url": "/gha-cron/ja/#checker",
+      "icons": [
+        {
+          "src": "/gha-cron/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "使い方",
+      "url": "/gha-cron/ja/#guide",
+      "icons": [
+        {
+          "src": "/gha-cron/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/gha-cron/screenshots/ja-wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "gha-cron: GitHub Actions の cron を時間どおりに実行"
+    },
+    {
+      "src": "/gha-cron/screenshots/ja-narrow.jpg",
+      "sizes": "750x1334",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "gha-cron: GitHub Actions の cron を時間どおりに実行"
+    }
+  ]
+}

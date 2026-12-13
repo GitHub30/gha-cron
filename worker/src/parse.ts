@@ -1,4 +1,5 @@
 import { canonicalTimezone, getCron, isValidTimezone } from "./cron";
+import { MESSAGES, type ParseMessages } from "./messages";
 
 /**
  * One "#cf-cron:" line, e.g.
@@ -34,7 +35,7 @@ export function isWorkflowPath(path: string): boolean {
 }
 
 /** Splits on whitespace, honouring '…' / "…" quoting. A token starting with # ends the line (comment). */
-export function tokenize(s: string): string[] {
+export function tokenize(s: string, msg: ParseMessages = MESSAGES.ja): string[] {
   const tokens: string[] = [];
   let cur = "";
   let started = false;
@@ -62,7 +63,7 @@ export function tokenize(s: string): string[] {
     cur += ch;
     started = true;
   }
-  if (quote) throw new Error("閉じられていない引用符があります");
+  if (quote) throw new Error(msg.unclosedQuote);
   if (started) tokens.push(cur);
   return tokens;
 }
@@ -71,13 +72,16 @@ export function normalizeRaw(raw: string): string {
   return raw.trim().replace(/\s+/g, " ");
 }
 
-/** Parses the text after "cf-cron:". Never throws: problems end up in `error`. */
-export function parseSpec(raw: string, line = 0, nowMs = Date.now()): CronSpec {
+/**
+ * Parses the text after "cf-cron:". Never throws: problems end up in `error`, worded with `msg`
+ * (Japanese by default, which is what the Worker stores).
+ */
+export function parseSpec(raw: string, line = 0, nowMs = Date.now(), msg: ParseMessages = MESSAGES.ja): CronSpec {
   const spec: CronSpec = { line, raw: normalizeRaw(raw), cron: "", timezone: "UTC", ref: null, inputs: null, error: null };
   const errors: string[] = [];
   let tokens: string[] = [];
   try {
-    tokens = tokenize(raw);
+    tokens = tokenize(raw, msg);
   } catch (e) {
     spec.error = (e as Error).message;
     return spec;
@@ -94,42 +98,42 @@ export function parseSpec(raw: string, line = 0, nowMs = Date.now()): CronSpec {
     const value = tok.slice(eq + 1).trim();
     const lower = key.toLowerCase();
     if (lower === "timezone" || lower === "tz") {
-      if (!value) errors.push("timezone が空です");
-      else if (!isValidTimezone(value)) errors.push(`不明なタイムゾーンです: ${value} (例: Asia/Tokyo, UTC)`);
+      if (!value) errors.push(msg.emptyTimezone);
+      else if (!isValidTimezone(value)) errors.push(msg.unknownTimezone(value));
       else spec.timezone = canonicalTimezone(value);
     } else if (lower === "ref") {
-      if (!value) errors.push("ref が空です");
+      if (!value) errors.push(msg.emptyRef);
       else spec.ref = value;
     } else if (lower.startsWith("inputs.") || lower.startsWith("input.")) {
       const name = key.slice(key.indexOf(".") + 1);
-      if (!name) errors.push(`input の名前が空です: ${tok}`);
+      if (!name) errors.push(msg.emptyInputName(tok));
       else (spec.inputs ??= {})[name] = value;
     } else {
-      errors.push(`不明なオプションです: ${key} (使えるのは timezone= / ref= / inputs.名前=)`);
+      errors.push(msg.unknownOption(key));
     }
   }
 
   spec.cron = cronParts.join(" ");
   if (cronParts.length === 0) {
-    errors.push("cron 式がありません (例: #cf-cron: 0 9 * * * timezone=Asia/Tokyo)");
+    errors.push(msg.noCron);
   } else if (cronParts.length === 1 && cronParts[0].startsWith("@")) {
     const nick = cronParts[0].toLowerCase();
-    if (!NICKNAMES.has(nick)) errors.push(`不明なニックネームです: ${cronParts[0]} (@hourly, @daily, @weekly, @monthly, @yearly)`);
+    if (!NICKNAMES.has(nick)) errors.push(msg.unknownNickname(cronParts[0]));
     else spec.cron = nick;
   } else if (cronParts.length !== 5) {
-    errors.push(`cron 式は「分 時 日 月 曜日」の5フィールドで書いてください ("${spec.cron}" は${cronParts.length}フィールド)`);
+    errors.push(msg.fieldCount(spec.cron, cronParts.length));
   }
-  if (spec.inputs && Object.keys(spec.inputs).length > MAX_INPUTS) errors.push(`inputs は${MAX_INPUTS}個までです`);
+  if (spec.inputs && Object.keys(spec.inputs).length > MAX_INPUTS) errors.push(msg.tooManyInputs(MAX_INPUTS));
 
   if (errors.length === 0) {
     try {
       const next = getCron(spec.cron, spec.timezone).nextRun(new Date(nowMs));
-      if (!next) errors.push("この cron 式は今後一度も実行されません");
+      if (!next) errors.push(msg.neverRuns);
     } catch (e) {
-      errors.push(`cron 式が不正です: ${(e as Error).message}`);
+      errors.push(msg.invalidCron((e as Error).message));
     }
   }
-  if (errors.length) spec.error = errors.join(" / ");
+  if (errors.length) spec.error = errors.join(msg.separator);
   return spec;
 }
 
@@ -158,7 +162,7 @@ function unquote(s: string): string {
   return t;
 }
 
-export function parseWorkflow(text: string, nowMs = Date.now()): ParsedWorkflow {
+export function parseWorkflow(text: string, nowMs = Date.now(), msg: ParseMessages = MESSAGES.ja): ParsedWorkflow {
   const specs: CronSpec[] = [];
   let name: string | null = null;
   let hasWorkflowDispatch = false;
@@ -167,7 +171,7 @@ export function parseWorkflow(text: string, nowMs = Date.now()): ParsedWorkflow 
     const line = lines[i];
     const m = CF_CRON_LINE.exec(line);
     if (m) {
-      specs.push(parseSpec(m[1], i + 1, nowMs));
+      specs.push(parseSpec(m[1], i + 1, nowMs, msg));
       continue;
     }
     const code = stripComment(line);
@@ -180,7 +184,7 @@ export function parseWorkflow(text: string, nowMs = Date.now()): ParsedWorkflow 
   }
   if (!hasWorkflowDispatch) {
     for (const s of specs) {
-      if (!s.error) s.error = "このワークフローに workflow_dispatch トリガーがありません (on: に workflow_dispatch: を追加してください)";
+      if (!s.error) s.error = msg.noWorkflowDispatch;
     }
   }
   return { name, hasWorkflowDispatch, specs };

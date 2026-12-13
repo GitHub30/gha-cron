@@ -45,7 +45,9 @@ describe("signed state tokens", () => {
     const tok = await signToken("k", { t: Date.now(), r: "https://example.com/" });
     expect(await verifyToken<{ r: string }>("k", tok, 60_000)).toMatchObject({ r: "https://example.com/" });
     expect(await verifyToken("other", tok, 60_000)).toBeNull();
-    expect(await verifyToken("k", tok.replace(/.$/, (c) => (c === "A" ? "B" : "A")), 60_000)).toBeNull();
+    // Change the second-to-last character: the last one may only carry unused padding bits.
+    const tampered = tok.slice(0, -2) + (tok.at(-2) === "A" ? "B" : "A") + tok.slice(-1);
+    expect(await verifyToken("k", tampered, 60_000)).toBeNull();
     const old = await signToken("k", { t: Date.now() - 120_000 });
     expect(await verifyToken("k", old, 60_000)).toBeNull();
   });

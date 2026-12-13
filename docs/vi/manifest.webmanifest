@@ -1,0 +1,82 @@
+{
+  "id": "/gha-cron/",
+  "name": "gha-cron",
+  "short_name": "gha-cron",
+  "description": "GitHub App kèm Cloudflare Worker, đọc chú thích #cf-cron trong workflow GitHub Actions và gửi workflow_dispatch theo lịch, vào giây 0 của phút đã hẹn.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "/gha-cron/vi/",
+  "scope": "/gha-cron/",
+  "display": "standalone",
+  "background_color": "#f7f8fc",
+  "theme_color": "#4f46e5",
+  "categories": [
+    "developer",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/gha-cron/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gha-cron/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gha-cron/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/gha-cron/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Kiểm tra",
+      "url": "/gha-cron/vi/#checker",
+      "icons": [
+        {
+          "src": "/gha-cron/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Hướng dẫn",
+      "url": "/gha-cron/vi/#guide",
+      "icons": [
+        {
+          "src": "/gha-cron/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/gha-cron/screenshots/vi-wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "gha-cron: chạy cron của GitHub Actions đúng giờ"
+    },
+    {
+      "src": "/gha-cron/screenshots/vi-narrow.jpg",
+      "sizes": "750x1334",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "gha-cron: chạy cron của GitHub Actions đúng giờ"
+    }
+  ]
+}

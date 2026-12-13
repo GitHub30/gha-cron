@@ -1,0 +1,30 @@
+# gha-cron
+
+> A GitHub App with a Cloudflare Worker that reads #cf-cron comments in your GitHub Actions workflows and sends workflow_dispatch on schedule, at second 0 of the minute.
+
+GitHub's schedule: trigger often starts runs many minutes late. gha-cron reads a #cf-cron: comment in your workflow and sends workflow_dispatch at second 0 of the scheduled minute, from a Cloudflare Worker.
+
+- GitHub App name: Actions Cron (https://github.com/apps/actions-cron)
+- Syntax: `#cf-cron: <cron> [timezone=Area/City] [ref=branch] [inputs.NAME=value]` under `on:`, next to `workflow_dispatch:`
+- Shortest interval: 1 minute. Time zones: any IANA zone. Default branch unless `ref=` is given.
+- Last updated: 2026-12-13
+
+## Docs
+
+- [gha-cron (English)](https://github30.github.io/gha-cron/): overview, cron checker, guide, comparison with `schedule:` and FAQ
+- [gha-cron (Japanese, 日本語)](https://github30.github.io/gha-cron/ja/): the same page in Japanese
+- [gha-cron (Chinese (Simplified), 简体中文)](https://github30.github.io/gha-cron/zh/): the same page in Chinese (Simplified)
+- [gha-cron (Korean, 한국어)](https://github30.github.io/gha-cron/ko/): the same page in Korean
+- [gha-cron (Vietnamese, Tiếng Việt)](https://github30.github.io/gha-cron/vi/): the same page in Vietnamese
+- [Full documentation](https://github30.github.io/gha-cron/llms-full.txt): everything on the page as Markdown
+- [Agent skill: add #cf-cron schedules](https://github30.github.io/gha-cron/skill/SKILL.md): instructions for coding agents
+
+## Source
+
+- [Source code](https://github.com/GitHub30/gha-cron): Cloudflare Worker (TypeScript) and this site
+- [GitHub App](https://github.com/apps/actions-cron): install it on the repositories to run
+
+## Optional
+
+- [Article (Japanese)](https://qiita.com/yangguofu/items/342fef54005135eff728): why `schedule:` runs late and how gha-cron works
+- [GitHub Docs: schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)

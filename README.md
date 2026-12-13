@@ -59,7 +59,8 @@ jobs:
 
 ## 管理画面 (GitHub Pages)
 
-`docs/` にある静的サイトです。
+`docs/` にある静的サイトです (`site/` のソースから `node site/build.mjs` で生成します。詳しくは [site/README.md](site/README.md))。
+英語・日本語・中国語 (簡体字)・韓国語・ベトナム語に対応し、初回はブラウザの言語のページを開きます。ライト/ダークモード切り替え、PWA (インストールとオフライン表示) にも対応しています。
 
 - GitHub App のインストールと GitHub ログイン
 - 自分がアクセスできるリポジトリの cron 一覧 (次回実行・前回実行・遅延・実行履歴・書式エラー)
@@ -123,7 +124,7 @@ https://gha-cron.6j.workers.dev にデプロイ済みです (D1 `gha-cron`、Cro
 ### 3. GitHub Pages を公開
 
 リポジトリの Settings → Pages → Build and deployment で、Source を「Deploy from a branch」、Branch を `docs/` を含むブランチ (例: `main`) と `/docs` フォルダにして保存します。
-`docs/config.js` の `API_BASE` が Worker の URL を指しています。
+Worker の URL は `site/config.mjs` の `apiBase` に書かれていて、ビルド時に各ページへ埋め込まれます。
 
 ### 4. App をインストール
 
@@ -140,7 +141,7 @@ npx wrangler d1 create gha-cron
 ```
 
 表示された `database_id` を `worker/wrangler.jsonc` に書き、`vars.PAGES_URL` を自分の GitHub Pages の URL にします。
-`docs/config.js` の `API_BASE` も自分の Worker の URL に変えてください。
+`site/config.mjs` の `url`・`apiBase`・App の URL なども自分のものに変え、`node site/build.mjs` で `docs/` を作り直してください。
 
 ```bash
 npm run db:init
@@ -174,13 +175,19 @@ npm run test:e2e
 
 - `npm test`: パーサー・暗号処理・cron の説明文のユニットテスト (vitest)
 - `npm run test:e2e`: `wrangler dev` と GitHub のモックサーバーを立てて、App の作成、Webhook、同期、毎分の送信、API、OAuth までを通しで確認します
-- `npm run demo`: E2E の途中で止めて、モックの GitHub につながったデモ用の Worker を起動したままにします。リポジトリのルートで `python3 -m http.server 8000 -d docs` を起動し、`http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user` を開くと、ログイン済みの管理画面を試せます (`?api=` は localhost で開いたときだけ有効です)
+- `npm run demo`: E2E の途中で止めて、モックの GitHub につながったデモ用の Worker を起動したままにします。リポジトリのルートで `python3 -m http.server 8000 -d docs` を起動し、`http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user` を開くと、ログイン済みの管理画面を試せます (`?api=` は localhost で開いたときだけ有効です。ユーザー名とアバターは本物の GitHub API から取れないため表示されません)
 - `npm run build:ui`: `worker/src/browser.ts` (パーサーと cron 計算) を `docs/vendor/cf-cron.js` にバンドルします。Worker と管理画面で同じパーサーを使うためのもので、パーサーを変えたら実行してください
 
 ### ディレクトリ構成
 
 ```
-docs/                 GitHub Pages の管理画面 (ビルド不要の静的ファイル)
+site/                 GitHub Pages のソース (node site/build.mjs で docs/ を生成)
+  build.mjs           ページ・manifest・Service Worker・sitemap・llms.txt などを出力
+  config.mjs          URL などの設定
+  i18n/               翻訳 (en, ja, zh, ko, vi)
+  src/                app.js, style.css, sw.js, svg.mjs (アイコン), SKILL.md
+  render-images.cjs   アイコン・OGP 画像・PWA 用スクリーンショットの生成 (Playwright)
+docs/                 GitHub Pages で公開するファイル (生成物。qiita/ の画像だけは手動で管理)
   vendor/cf-cron.js   worker/src/browser.ts から生成
 worker/
   schema.sql          D1 のスキーマ

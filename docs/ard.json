@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:github30.github.io:gha-cron:skill",
+      "displayName": "gha-cron: run GitHub Actions cron on time",
+      "type": "application/agent-skills+md",
+      "url": "https://github30.github.io/gha-cron/skill/SKILL.md",
+      "description": "A GitHub App with a Cloudflare Worker that reads #cf-cron comments in your GitHub Actions workflows and sends workflow_dispatch on schedule, at second 0 of the minute.",
+      "representativeQueries": [
+        "My GitHub Actions scheduled workflow runs late. How can I make it start on time?",
+        "Run a GitHub Actions workflow every minute or at 09:00 Asia/Tokyo",
+        "Trigger workflow_dispatch on a cron schedule without a personal access token"
+      ],
+      "capabilities": [
+        "CronScheduleAuthoring",
+        "WorkflowDispatchScheduling"
+      ],
+      "tags": [
+        "github-actions",
+        "cron",
+        "workflow_dispatch",
+        "cloudflare-workers",
+        "github-app"
+      ],
+      "version": "1.0.0",
+      "updatedAt": "2026-12-13T00:00:00Z"
+    }
+  ]
+}

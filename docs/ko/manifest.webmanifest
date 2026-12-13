@@ -1,0 +1,82 @@
+{
+  "id": "/gha-cron/",
+  "name": "gha-cron",
+  "short_name": "gha-cron",
+  "description": "GitHub Actions 워크플로의 #cf-cron 주석을 읽고, 예정된 분의 0초에 workflow_dispatch를 보내는 GitHub App과 Cloudflare Worker.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/gha-cron/ko/",
+  "scope": "/gha-cron/",
+  "display": "standalone",
+  "background_color": "#f7f8fc",
+  "theme_color": "#4f46e5",
+  "categories": [
+    "developer",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/gha-cron/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gha-cron/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gha-cron/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/gha-cron/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "검사기",
+      "url": "/gha-cron/ko/#checker",
+      "icons": [
+        {
+          "src": "/gha-cron/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "가이드",
+      "url": "/gha-cron/ko/#guide",
+      "icons": [
+        {
+          "src": "/gha-cron/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/gha-cron/screenshots/ko-wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "gha-cron: GitHub Actions cron을 정시에 실행"
+    },
+    {
+      "src": "/gha-cron/screenshots/ko-narrow.jpg",
+      "sizes": "750x1334",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "gha-cron: GitHub Actions cron을 정시에 실행"
+    }
+  ]
+}
