@@ -1,22 +1,24 @@
 # gha-cron
 
-GitHub Actions の `schedule` は混雑時に数十分遅れたり、実行されないことがあります。
-gha-cron は **Cloudflare Workers の Cron Trigger から `workflow_dispatch` を送る GitHub App** です。
-ワークフローに `#cf-cron:` コメントを1行書くだけで、定刻に実行されます。
-GitHub App なので、個人アクセストークンを発行・更新する必要はありません。
+**English** | [日本語](README.ja.md) | [简体中文](README.zh.md) | [한국어](README.ko.md) | [Tiếng Việt](README.vi.md)
 
-- 管理画面 (GitHub Pages): https://github30.github.io/gha-cron/
+GitHub Actions' `schedule` trigger can start runs tens of minutes late when GitHub is busy, and sometimes doesn't run them at all.
+gha-cron is a **GitHub App that sends `workflow_dispatch` from a Cloudflare Workers Cron Trigger**.
+Add one `#cf-cron:` comment line to a workflow, and it runs on time.
+Because it's a GitHub App, there are no personal access tokens to create or renew.
+
+- Dashboard (GitHub Pages): https://github30.github.io/gha-cron/
 - Worker: https://gha-cron.6j.workers.dev
 
-## 使い方
+## Usage
 
-App をインストールしたリポジトリで、ワークフローに `#cf-cron:` を書きます。
+In a repository where the App is installed, add `#cf-cron:` lines to a workflow.
 
 ```yaml
 name: nightly
 on:
-  #cf-cron: 0 9 * * 1-5 timezone=Asia/Tokyo
-  #cf-cron: 0 21 * * * timezone=Asia/Tokyo inputs.mode=night
+  #cf-cron: 0 9 * * 1-5 timezone=America/New_York
+  #cf-cron: 0 21 * * * timezone=America/New_York inputs.mode=night
   workflow_dispatch:
     inputs:
       mode:
@@ -28,110 +30,110 @@ jobs:
       - run: echo "mode=${{ inputs.mode }}"
 ```
 
-- `#cf-cron:` は YAML のコメントなので GitHub には無視され、gha-cron だけが読みます。1ファイルに何行でも書けます。
-- ワークフローに `workflow_dispatch:` トリガーが必要です (無い場合は管理画面にエラーとして表示されます)。
-- GitHub の `schedule` と同じく、**デフォルトブランチ** にある `.github/workflows/*.yml` / `*.yaml` が対象です。
-  ファイルの追加・更新・削除は push の Webhook で検知し、数秒で反映されます。
-- `schedule:` から移行する場合は、二重実行にならないよう `schedule:` を消してください。
+- `#cf-cron:` is a YAML comment, so GitHub ignores it and only gha-cron reads it. A file can have any number of these lines.
+- The workflow needs a `workflow_dispatch:` trigger (if it has none, the dashboard shows an error).
+- As with GitHub's `schedule`, only `.github/workflows/*.yml` and `*.yaml` files on the **default branch** count.
+  gha-cron learns about added, changed and deleted files from the push webhook, so changes take effect within seconds.
+- If you're moving from `schedule:`, remove `schedule:` so the workflow doesn't run twice.
 
-### 書式
+### Syntax
 
 ```
-#cf-cron: <cron 式> [オプション…]
+#cf-cron: <cron expression> [options…]
 ```
 
-| 項目 | 説明 |
+| Field | Description |
 | --- | --- |
-| cron 式 | 「分 時 日 月 曜日」の5フィールド (例 `*/15 9-18 * * 1-5`)。`@hourly` `@daily` `@weekly` `@monthly` `@yearly`、`L` (月末)、`MON#2` (第2月曜) も使えます。最小間隔は1分。日と曜日を両方指定した場合は、どちらかに一致すれば実行します (通常の cron と同じ)。 |
-| `timezone=` / `tz=` | IANA タイムゾーン (`Asia/Tokyo` など)。省略時は `UTC`。夏時間も考慮されます。 |
-| `ref=` | 実行するブランチ / タグ。省略時はデフォルトブランチ。 |
-| `inputs.<名前>=<値>` | `workflow_dispatch` の inputs に渡す値。複数可 (最大25個)。空白を含む値は `"…"` で囲みます。 |
+| cron expression | Five fields: minute, hour, day of month, month, day of week (for example `*/15 9-18 * * 1-5`). `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `L` (last day of the month) and `MON#2` (2nd Monday) also work. The shortest interval is 1 minute. If you set both a day of month and a day of week, a run happens when either one matches (as in standard cron). |
+| `timezone=` / `tz=` | An IANA time zone (such as `Asia/Tokyo`). Default: `UTC`. Daylight saving time is handled. |
+| `ref=` | The branch or tag to run. Default: the default branch. |
+| `inputs.<name>=<value>` | A value to pass to the workflow's `workflow_dispatch` inputs. You can give several (up to 25). Put values that contain spaces in `"…"`. |
 
 ```yaml
-#cf-cron: */5 * * * *                               # 5分ごと (UTC)
-#cf-cron: 30 8 * * * tz=Asia/Tokyo                   # 毎日 08:30 (日本時間)
-#cf-cron: 0 10 * * MON#2 timezone=Asia/Tokyo         # 第2月曜 10:00
-#cf-cron: 0 0 L * * timezone=Asia/Tokyo ref=release  # 月末 0:00 に release ブランチで
+#cf-cron: */5 * * * *                                      # every 5 minutes (UTC)
+#cf-cron: 30 8 * * * tz=America/New_York                   # every day at 08:30, New York time
+#cf-cron: 0 10 * * MON#2 timezone=America/New_York         # 10:00 on the 2nd Monday of the month
+#cf-cron: 0 0 L * * timezone=America/New_York ref=release  # 00:00 on the last day of the month, on the release branch
 #cf-cron: @daily inputs.target="all users" inputs.dry_run=false
 ```
 
-管理画面の「cron チェッカー」で、書式の確認と次回以降の実行時刻のプレビューができます (ログイン不要)。
+The dashboard's [cron checker](https://github30.github.io/gha-cron/#checker) checks a line and previews its next run times (no sign-in needed).
 
-## 管理画面 (GitHub Pages)
+## Dashboard (GitHub Pages)
 
-`docs/` にある静的サイトです (`site/` のソースから `node site/build.mjs` で生成します。詳しくは [site/README.md](site/README.md))。
-英語・日本語・中国語 (簡体字)・韓国語・ベトナム語に対応し、初回はブラウザの言語のページを開きます。ライト/ダークモード切り替え、PWA (インストールとオフライン表示) にも対応しています。
+The dashboard is a static site in `docs/`, generated from the sources in `site/` with `node site/build.mjs` (see [site/README.md](site/README.md), written in Japanese).
+It comes in English, Japanese, Chinese (Simplified), Korean and Vietnamese, and on your first visit it opens the page in your browser's language. It also has light and dark modes and works as a PWA (you can install it, and it opens offline).
 
-- GitHub App のインストールと GitHub ログイン
-- 自分がアクセスできるリポジトリの cron 一覧 (次回実行・前回実行・遅延・実行履歴・書式エラー)
-- 「今すぐ実行」: ログイン中のユーザー自身の権限で `workflow_dispatch` を送ります
-- 「再同期」: ワークフローを読み直します
-- cron チェッカー
+- Install the GitHub App, and sign in with GitHub
+- A list of the crons in every repository you can access (next run, last run, delay, run history and syntax errors)
+- "Run now": sends `workflow_dispatch` with the signed-in user's own permissions
+- "Resync": reads the workflows again
+- The cron checker
 
-ログイン時のユーザートークンはブラウザの localStorage にだけ保存され、GitHub API と Worker の API 呼び出しにのみ使われます。
+When you sign in, your user token is stored only in your browser's localStorage, and it's used only to call the GitHub API and the Worker's API.
 
-## しくみ
+## How it works
 
 ```
-                 push / installation / repository Webhook
+                 push / installation / repository webhooks
  GitHub ───────────────────────────────────────────────▶ Worker  POST /webhook
-   ▲                                                      │  同期キューに積む
+   ▲                                                      │  queues the repository for sync
    │                                                      ▼
-   │                                        GraphQL でワークフローを一括取得
-   │                                        → #cf-cron を解析 → D1 (schedules)
+   │                                        fetches workflow files in bulk (GraphQL)
+   │                                        → parses #cf-cron → D1 (schedules)
    │
-   │   workflow_dispatch (installation token)   Cron Trigger (毎分)
-   └────────────────────────────────────────── 実行時刻が来た schedules を送信
+   │   workflow_dispatch (installation token)   Cron Trigger (every minute)
+   └────────────────────────────────────────── sends the schedules that are due
 
- GitHub Pages (docs/) ── ユーザーの OAuth トークン ──▶ Worker  /api/*
+ GitHub Pages (docs/) ── user's OAuth token ──▶ Worker  /api/*
 ```
 
-- **同期**: デフォルトブランチへの push で `.github/workflows/*.yml|yaml` が追加・更新・削除されたらリポジトリを再スキャンします。
-  App のインストール・アンインストール、リポジトリの追加・削除・リネーム・デフォルトブランチ変更なども Webhook で反映します。
-  Webhook の取りこぼし対策として、1日1回の再スキャン、6時間ごとのリポジトリ一覧の照合、1時間ごとのインストール一覧の照合もあります。
-- **実行**: Cron Trigger が毎分起動し、実行時刻が来たスケジュールを D1 上で原子的に確保してから `workflow_dispatch` を送ります (二重実行しません)。
-  `return_run_details` で実行ログの URL も記録します。
-- **時刻の精度**: Cloudflare の `* * * * *` は毎分0秒ちょうどではなく、Worker ごとに決まった秒 (例: 毎分38秒) に起動します。
-  そこで、次の分の0秒に実行予定があるときは Worker の中でその時刻まで待ってから送ります。
-  待っている間に Worker が止まった場合は、次の起動時に (その分だけ遅れて) 送ります。
-- Worker が止まっていた等で複数回分を逃した場合は1回にまとめて実行し、実行時刻を1時間以上過ぎた分はスキップします。
-- 実行履歴はスケジュールごとに最新20件を保持します。
+- **Sync**: when a push to the default branch adds, changes or deletes a file in `.github/workflows/*.yml|yaml`, the repository is rescanned.
+  Webhooks also bring in App installs and uninstalls, added, removed and renamed repositories, changed default branches, and so on.
+  In case a webhook is missed, there's also a rescan once a day, a check of the repository lists every 6 hours, and a check of the installation list every hour.
+- **Dispatch**: the Cron Trigger starts the Worker every minute. It claims each due schedule atomically in D1 before it sends `workflow_dispatch`, so nothing is sent twice.
+  It also records the URL of each run, using `return_run_details`.
+- **Timing**: Cloudflare doesn't start `* * * * *` at exactly second 0 of each minute, but at a fixed second for each Worker (for example, second 38 of every minute).
+  So when a run is due at second 0 of the next minute, the Worker waits until that moment and then sends it.
+  If the Worker is stopped while it waits, the run is sent at the next start (late by that much).
+- If several runs were missed, for example because the Worker was down, they're merged into one run, and runs more than 1 hour past their time are skipped.
+- The run history keeps the latest 20 runs of each schedule.
 
-## セットアップ
+## Setup
 
-### 1. Worker (デプロイ済み)
+### 1. Worker (already deployed)
 
-https://gha-cron.6j.workers.dev にデプロイ済みです (D1 `gha-cron`、Cron Trigger `* * * * *`)。
-自分の Cloudflare アカウントに作り直す場合は [自分の環境にデプロイする](#自分の環境にデプロイする) を参照してください。
+The Worker is deployed at https://gha-cron.6j.workers.dev (D1 database `gha-cron`, Cron Trigger `* * * * *`).
+To deploy it again in your own Cloudflare account, see [Deploy your own copy](#deploy-your-own-copy).
 
-### 2. GitHub App を作成
+### 2. Create the GitHub App
 
-1. ブラウザで `https://gha-cron.6j.workers.dev/setup?token=<SETUP_TOKEN>` を開きます (`SETUP_TOKEN` は Worker のシークレット)。
-2. App 名 (GitHub 全体で一意)、Organization の App にする場合は Organization 名、公開するかどうかを入力して「GitHub で App を作成する」を押します。
-3. GitHub の確認画面で「Create GitHub App」を押すと Worker に戻り、App の ID・秘密鍵・Webhook secret・Client secret が D1 に保存されます。
+1. Open `https://gha-cron.6j.workers.dev/setup?token=<SETUP_TOKEN>` in a browser (`SETUP_TOKEN` is a Worker secret).
+2. Enter the App name (it must be unique across GitHub), the organization name if the App should belong to an organization, and whether to make the App public. Then press 「GitHub で App を作成する」 ("Create the App on GitHub"). This page is in Japanese.
+3. On GitHub's confirmation page, press "Create GitHub App". GitHub sends you back to the Worker, which saves the App's ID, private key, webhook secret and client secret in D1.
 
-作成される App の設定:
+The App is created with these settings:
 
-| 権限 | 用途 |
+| Permission | Used for |
 | --- | --- |
-| Actions: Read and write | `workflow_dispatch` の送信 |
-| Contents: Read-only | ワークフローファイルの読み取り |
-| Metadata: Read-only | 必須 |
+| Actions: Read and write | Sending `workflow_dispatch` |
+| Contents: Read-only | Reading workflow files |
+| Metadata: Read-only | Required by GitHub |
 
-イベントは `push` と `repository` (インストール関連のイベントは常に届きます)。
-インストール時に GitHub ログインも行う設定 (`request_oauth_on_install`) になっています。
+It subscribes to the `push` and `repository` events (installation events are always delivered).
+It's also set to sign users in with GitHub when they install it (`request_oauth_on_install`).
 
-### 3. GitHub Pages を公開
+### 3. Publish GitHub Pages
 
-リポジトリの Settings → Pages → Build and deployment で、Source を「Deploy from a branch」、Branch を `docs/` を含むブランチ (例: `main`) と `/docs` フォルダにして保存します。
-Worker の URL は `site/config.mjs` の `apiBase` に書かれていて、ビルド時に各ページへ埋め込まれます。
+In the repository, go to Settings → Pages → Build and deployment. Set Source to "Deploy from a branch", choose the branch that contains `docs/` (for example `main`) and the `/docs` folder, and save.
+The Worker's URL is set as `apiBase` in `site/config.mjs`, and the build writes it into each page.
 
-### 4. App をインストール
+### 4. Install the App
 
-管理画面の「GitHub App をインストール」から、cron を使いたいリポジトリを選んでインストールします。
-インストール後は自動でログインして管理画面に戻り、`#cf-cron:` を書いたワークフローが一覧に表示されます。
+On the dashboard, choose "Install the GitHub App" and install it on the repositories where you want to use cron.
+After you install it, you're signed in and brought back to the dashboard automatically, and the workflows with `#cf-cron:` lines appear in the list.
 
-## 自分の環境にデプロイする
+## Deploy your own copy
 
 ```bash
 cd worker
@@ -140,8 +142,8 @@ npx wrangler login
 npx wrangler d1 create gha-cron
 ```
 
-表示された `database_id` を `worker/wrangler.jsonc` に書き、`vars.PAGES_URL` を自分の GitHub Pages の URL にします。
-`site/config.mjs` の `url`・`apiBase`・App の URL なども自分のものに変え、`node site/build.mjs` で `docs/` を作り直してください。
+Put the `database_id` it prints into `worker/wrangler.jsonc`, and set `vars.PAGES_URL` to the URL of your GitHub Pages site.
+Also change `url`, `apiBase`, the App's URLs and so on in `site/config.mjs` to yours, and rebuild `docs/` with `node site/build.mjs`.
 
 ```bash
 npm run db:init
@@ -150,20 +152,20 @@ openssl rand -hex 24
 npx wrangler secret put SETUP_TOKEN
 ```
 
-`openssl` で作った値を `SETUP_TOKEN` に入力し、`/setup?token=…` から App を作成します。
+Enter the value from `openssl` as `SETUP_TOKEN`, then create the App from `/setup?token=…`.
 
-- App の認証情報は既定では D1 の `config` テーブルに保存されます。Worker のシークレット (`GITHUB_APP_ID` `GITHUB_APP_SLUG` `GITHUB_APP_NAME` `GITHUB_CLIENT_ID` `GITHUB_CLIENT_SECRET` `GITHUB_PRIVATE_KEY` `GITHUB_WEBHOOK_SECRET`) で渡すこともでき、その場合はシークレットが優先されます。
-- `ALLOWED_ORIGINS` (カンマ区切り) に追加したオリジンからも API を呼べます。
-- 有料プランでは `SUBREQUEST_LIMIT` を上げると、1分あたりに送れる件数が増えます。
+- By default, the App's credentials are stored in the `config` table in D1. You can also pass them as Worker secrets (`GITHUB_APP_ID` `GITHUB_APP_SLUG` `GITHUB_APP_NAME` `GITHUB_CLIENT_ID` `GITHUB_CLIENT_SECRET` `GITHUB_PRIVATE_KEY` `GITHUB_WEBHOOK_SECRET`); the secrets then take precedence.
+- Origins you add to `ALLOWED_ORIGINS` (comma-separated) can also call the API.
+- On a paid plan, raise `SUBREQUEST_LIMIT` to send more dispatches per minute.
 
-## 制限と注意
+## Limits and notes
 
-- Cloudflare 無料プランでは 1 回の起動で使えるサブリクエストが50件なので、1分あたり約40件まで `workflow_dispatch` を送れます。それを超えた分は次の分に送ります。
-- Cron Trigger は時刻どおりに起動しますが、起動されたジョブは GitHub 側でランナーの空きを待つことがあります。
-- `workflow_dispatch` で起動されたランでは `github.event_name` が `workflow_dispatch` になり、`github.event.schedule` は使えません。必要なら `inputs.<名前>=` で値を渡してください。
-- 送信には App の installation token を使うため、実行者は App のボットになります。
+- On the Cloudflare free plan, one invocation can make 50 subrequests, so the Worker can send up to about 40 `workflow_dispatch` calls a minute. Any more are sent the next minute.
+- The Cron Trigger starts on time, but a job it starts may still wait on GitHub for a free runner.
+- In runs started by `workflow_dispatch`, `github.event_name` is `workflow_dispatch` and `github.event.schedule` isn't available. If you need values, pass them with `inputs.<name>=`.
+- Dispatches are sent with the App's installation token, so the actor is the App's bot.
 
-## 開発
+## Development
 
 ```bash
 cd worker
@@ -173,48 +175,48 @@ npm run typecheck
 npm run test:e2e
 ```
 
-- `npm test`: パーサー・暗号処理・cron の説明文のユニットテスト (vitest)
-- `npm run test:e2e`: `wrangler dev` と GitHub のモックサーバーを立てて、App の作成、Webhook、同期、毎分の送信、API、OAuth までを通しで確認します
-- `npm run demo`: E2E の途中で止めて、モックの GitHub につながったデモ用の Worker を起動したままにします。リポジトリのルートで `python3 -m http.server 8000 -d docs` を起動し、`http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user` を開くと、ログイン済みの管理画面を試せます (`?api=` は localhost で開いたときだけ有効です。ユーザー名とアバターは本物の GitHub API から取れないため表示されません)
-- `npm run build:ui`: `worker/src/browser.ts` (パーサーと cron 計算) を `docs/vendor/cf-cron.js` にバンドルします。Worker と管理画面で同じパーサーを使うためのもので、パーサーを変えたら実行してください
+- `npm test`: unit tests (vitest) for the parser, the cryptographic helpers and the cron descriptions
+- `npm run test:e2e`: starts `wrangler dev` and a mock GitHub server, and tests the whole flow: creating the App, webhooks, sync, the per-minute dispatch, the API and OAuth
+- `npm run demo`: stops part-way through the E2E test and leaves a demo Worker running, connected to the mock GitHub. Run `python3 -m http.server 8000 -d docs` at the repository root and open `http://localhost:8000/?api=http://127.0.0.1:8799#access_token=ghu_user` to try the dashboard as a signed-in user (`?api=` only works when the page is opened on localhost; the user name and avatar aren't shown, because they can't be fetched from the real GitHub API)
+- `npm run build:ui`: bundles `worker/src/browser.ts` (the parser and the cron calculations) into `docs/vendor/cf-cron.js`, so that the Worker and the dashboard use the same parser. Run it whenever you change the parser.
 
-### ディレクトリ構成
+### Directory layout
 
 ```
-site/                 GitHub Pages のソース (node site/build.mjs で docs/ を生成)
-  build.mjs           ページ・manifest・Service Worker・sitemap・llms.txt などを出力
-  config.mjs          URL などの設定
-  i18n/               翻訳 (en, ja, zh, ko, vi)
-  src/                app.js, style.css, sw.js, svg.mjs (アイコン), SKILL.md
-  render-images.cjs   アイコン・OGP 画像・PWA 用スクリーンショットの生成 (Playwright)
-docs/                 GitHub Pages で公開するファイル (生成物。qiita/ の画像だけは手動で管理)
-  vendor/cf-cron.js   worker/src/browser.ts から生成
+site/                 Source of the GitHub Pages site (node site/build.mjs generates docs/)
+  build.mjs           Writes the pages, manifest, service worker, sitemap, llms.txt and more
+  config.mjs          Settings such as URLs
+  i18n/               Translations (en, ja, zh, ko, vi)
+  src/                app.js, style.css, sw.js, svg.mjs (icons), SKILL.md
+  render-images.cjs   Renders the icons, OGP images and PWA screenshots (Playwright)
+docs/                 Files published on GitHub Pages (generated; only the qiita/ images are kept by hand)
+  vendor/cf-cron.js   Generated from worker/src/browser.ts
 worker/
-  schema.sql          D1 のスキーマ
-  wrangler.jsonc      Worker の設定 (Cron Trigger, D1, 環境変数)
+  schema.sql          D1 schema
+  wrangler.jsonc      Worker settings (Cron Trigger, D1, variables)
   src/
-    index.ts          ルーティングと Cron Trigger のハンドラー
-    scheduler.ts      毎分の送信と定期メンテナンス
-    sync.ts           ワークフローの同期 (GraphQL 一括取得, 同期キュー)
-    webhook.ts        Webhook の処理
-    parse.ts          #cf-cron の解析
-    cron.ts           次回実行時刻の計算 (croner)
+    index.ts          Routing and the Cron Trigger handler
+    scheduler.ts      Per-minute dispatch and periodic housekeeping
+    sync.ts           Workflow sync (bulk GraphQL fetches, sync queue)
+    webhook.ts        Webhook handling
+    parse.ts          #cf-cron parser
+    cron.ts           Next-run calculation (croner)
     github.ts         GitHub API (App JWT, installation token, dispatch)
-    auth.ts           GitHub ログイン (OAuth)
-    api.ts            管理画面用 API
-    setup.ts          GitHub App の作成 (manifest flow)
-  test/               ユニットテストと E2E
+    auth.ts           Sign-in with GitHub (OAuth)
+    api.ts            API for the dashboard
+    setup.ts          Creating the GitHub App (manifest flow)
+  test/               Unit and E2E tests
 ```
 
-### Worker の API
+### Worker API
 
-| メソッドとパス | 内容 |
+| Method and path | Description |
 | --- | --- |
-| `GET /health` | ヘルスチェック |
-| `GET /api/config` | App の情報 (インストール URL など) |
-| `GET /api/installations` | ログインユーザーがアクセスできるインストール・リポジトリ・スケジュール (要 `Authorization: Bearer <ユーザートークン>`) |
-| `POST /api/repositories/:id/sync` | リポジトリの再同期 (要ログイン) |
-| `POST /api/schedules/:id/dispatch` | 今すぐ実行 (要ログイン、ユーザー自身の権限で送信) |
-| `POST /webhook` | GitHub App の Webhook (署名を検証) |
-| `GET /auth/login` `GET /auth/callback` `POST /auth/logout` | GitHub ログイン |
-| `GET /setup` `GET /setup/callback` | GitHub App の作成 (`SETUP_TOKEN` が必要) |
+| `GET /health` | Health check |
+| `GET /api/config` | App information (install URL and so on) |
+| `GET /api/installations` | The installations, repositories and schedules the signed-in user can access (requires `Authorization: Bearer <user token>`) |
+| `POST /api/repositories/:id/sync` | Resync a repository (sign-in required) |
+| `POST /api/schedules/:id/dispatch` | Run now (sign-in required; sent with the user's own permissions) |
+| `POST /webhook` | GitHub App webhook (the signature is verified) |
+| `GET /auth/login` `GET /auth/callback` `POST /auth/logout` | Sign-in with GitHub |
+| `GET /setup` `GET /setup/callback` | Create the GitHub App (requires `SETUP_TOKEN`) |
