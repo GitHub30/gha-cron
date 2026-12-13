@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gha-cron — GitHub Actions を Cloudflare から定刻実行</title>
+  <meta name="description" content="GitHub Actions の schedule の遅延を避けるため、Cloudflare Workers の Cron Trigger から workflow_dispatch を送る GitHub App。">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏱</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./">
+        <span class="logo" aria-hidden="true">⏱</span>
+        <span class="brand-name">gha-cron</span>
+      </a>
+      <nav class="topnav">
+        <a href="#checker">cron チェッカー</a>
+        <a href="#guide">使い方</a>
+      </nav>
+      <div id="account" class="account"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="notice"></div>
+
+    <section id="hero" class="hero">
+      <h1>GitHub Actions を、<span class="accent">定刻どおり</span>に。</h1>
+      <p class="lead">
+        GitHub Actions の <code>schedule</code> は混雑すると数十分遅れたり、実行されないことがあります。
+        gha-cron は Cloudflare Workers の Cron Trigger から毎分 <code>workflow_dispatch</code> を送る GitHub App です。
+        ワークフローに <code>#cf-cron:</code> コメントを書いて push するだけで、自動的に登録されます。
+      </p>
+      <div id="hero-actions" class="actions"></div>
+      <ol class="steps">
+        <li><b>App をインストール</b><span>使いたいリポジトリを選びます</span></li>
+        <li><b><code>#cf-cron:</code> を書く</b><span><code>on:</code> の下にコメントで cron を書き、<code>workflow_dispatch:</code> を追加</span></li>
+        <li><b>push する</b><span>デフォルトブランチへの push で自動反映。毎分チェックして dispatch します</span></li>
+      </ol>
+    </section>
+
+    <section id="schedules" class="section" hidden>
+      <div class="section-head">
+        <h2>設定済みの cron</h2>
+        <div class="section-tools">
+          <label class="toggle"><input type="checkbox" id="show-all"> cron の無いリポジトリも表示</label>
+          <button class="btn ghost small" id="reload" type="button">再読み込み</button>
+          <a class="btn ghost small" id="add-repos" href="#" target="_blank" rel="noopener">リポジトリを追加</a>
+        </div>
+      </div>
+      <div id="summary" class="summary"></div>
+      <div id="installations"></div>
+    </section>
+
+    <section id="checker" class="section">
+      <div class="section-head"><h2>cron チェッカー</h2></div>
+      <p class="muted">書こうとしている <code>#cf-cron:</code> の内容を入力すると、実際の実行予定を確認できます (Worker と同じ解析処理です)。</p>
+      <div class="checker">
+        <label class="prefix" for="spec">#cf-cron:</label>
+        <input id="spec" type="text" spellcheck="false" autocomplete="off" value="0 9 * * 1-5 timezone=Asia/Tokyo" aria-label="cf-cron の内容">
+      </div>
+      <div id="checker-result" class="checker-result" aria-live="polite"></div>
+    </section>
+
+    <section id="guide" class="section">
+      <div class="section-head"><h2>使い方</h2></div>
+      <div class="guide-grid">
+        <div>
+          <h3>ワークフローの書き方</h3>
+          <div class="code-wrap">
+            <pre class="code"><code><span class="k">name</span>: nightly
+<span class="k">on</span>:
+  <span class="c">#cf-cron: 0 9 * * 1-5 timezone=Asia/Tokyo</span>
+  <span class="c">#cf-cron: 0 21 * * * timezone=Asia/Tokyo inputs.mode=night</span>
+  <span class="k">workflow_dispatch</span>:
+    <span class="k">inputs</span>:
+      <span class="k">mode</span>: { <span class="k">default</span>: day }
+<span class="k">jobs</span>:
+  <span class="k">run</span>:
+    <span class="k">runs-on</span>: ubuntu-latest
+    <span class="k">steps</span>:
+      - <span class="k">run</span>: echo "mode=${{ inputs.mode }}"</code></pre>
+            <button class="btn ghost small copy" type="button" data-copy-from="prev">コピー</button>
+          </div>
+          <ul class="notes">
+            <li><code>#cf-cron:</code> は YAML のコメントなので GitHub 側では無視され、gha-cron だけが読みます。1ファイルに何行でも書けます。</li>
+            <li>ワークフローに <code>workflow_dispatch:</code> トリガーが必要です。</li>
+            <li>GitHub の <code>schedule</code> と同じく <b>デフォルトブランチ</b> のワークフローが対象です。push すると数秒で反映されます。</li>
+            <li><code>schedule:</code> から移行する場合は、二重実行にならないよう <code>schedule:</code> を消してください。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>書式</h3>
+          <p><code>#cf-cron: &lt;cron 式&gt; [オプション…]</code></p>
+          <table class="ref">
+            <tbody>
+              <tr><th>cron 式</th><td>「分 時 日 月 曜日」の5フィールド (例 <code>*/15 9-18 * * 1-5</code>)。<code>@hourly</code> <code>@daily</code> <code>@weekly</code> <code>@monthly</code> <code>@yearly</code>、<code>L</code> (月末) や <code>MON#2</code> (第2月曜) も使えます。最小間隔は1分。</td></tr>
+              <tr><th><code>timezone=</code></th><td>IANA タイムゾーン (<code>Asia/Tokyo</code> など)。<code>tz=</code> でも可。省略時は <code>UTC</code>。夏時間も考慮されます。</td></tr>
+              <tr><th><code>ref=</code></th><td>実行するブランチ / タグ。省略時はデフォルトブランチ。</td></tr>
+              <tr><th><code>inputs.名前=値</code></th><td><code>workflow_dispatch</code> の inputs に渡す値。複数可。空白を含む値は <code>"…"</code> で囲みます。</td></tr>
+            </tbody>
+          </table>
+          <h3>しくみ</h3>
+          <ul class="notes">
+            <li>Cloudflare Workers の Cron Trigger が毎分起動し、実行時刻が来たワークフローに GitHub App として <code>workflow_dispatch</code> を送ります。起動は分の途中になるので、Worker の中で0秒まで待ってから送ります。</li>
+            <li>ワークフローの追加・更新・削除は push の Webhook で検知して自動反映します (取りこぼし対策に定期的な再スキャンもあります)。</li>
+            <li>GitHub App なので個人のアクセストークンを発行・更新する必要はありません。</li>
+            <li>Worker が止まっていた等で実行時刻を1時間以上過ぎた分は、まとめて実行せずスキップします。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span id="footer-status"></span>
+      <a href="https://github.com/GitHub30/gha-cron" target="_blank" rel="noopener">GitHub30/gha-cron</a>
+    </div>
+  </footer>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

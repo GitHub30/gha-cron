@@ -1,0 +1,29 @@
+{
+  "name": "gha-cron-worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "GitHub App on Cloudflare Workers that triggers workflow_dispatch from #cf-cron comments",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute gha-cron --remote --file=schema.sql",
+    "db:init:local": "wrangler d1 execute gha-cron --local --file=schema.sql",
+    "test": "vitest run",
+    "test:e2e": "node test/e2e.mjs",
+    "demo": "node test/e2e.mjs --demo",
+    "build:ui": "esbuild src/browser.ts --bundle --format=esm --target=es2020 --minify --legal-comments=eof --banner:js=\"/*! Generated from worker/src/browser.ts by 'npm run build:ui' - do not edit. Bundles croner (MIT License, Copyright (c) 2015-2026 Hexagon <github.com/Hexagon>). */\" --outfile=../docs/vendor/cf-cron.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "croner": "^11.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@types/node": "^22.0.0",
+    "esbuild": "0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.173.1"
+  }
+}

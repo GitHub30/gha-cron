@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gha-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // The scheduler: every minute, dispatch the workflows whose #cf-cron is due.
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gha-cron",
+      "database_id": "52cf944e-175a-4485-9484-4c3ab77a7744"
+    }
+  ],
+  "vars": {
+    // GitHub Pages UI (login redirects + CORS are limited to this origin and ALLOWED_ORIGINS)
+    "PAGES_URL": "https://github30.github.io/gha-cron/",
+    "ALLOWED_ORIGINS": "",
+    // Free plan: 50 subrequests (fetch + D1 queries) per invocation. Raise on Workers Paid.
+    "SUBREQUEST_LIMIT": "50"
+  },
+  "observability": { "enabled": true }
+}
