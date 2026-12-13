@@ -1,6 +1,6 @@
 // gha-cron site runtime (copied to docs/app.js by site/build.mjs, which also versions the import).
 // No innerHTML and no style attributes: every text goes through the DOM as text (CSP + XSS safety).
-import { MESSAGES, describe, messagesFor, nextRuns, parseSpec } from "./vendor/cf-cron.js";
+import { MESSAGES, describe, describeIn, messagesFor, nextRuns, parseSpec } from "./vendor/cf-cron.js";
 
 const D = JSON.parse(document.getElementById("page-data").textContent);
 const S = D.strings;
@@ -12,6 +12,17 @@ const NS = "http://www.w3.org/2000/svg";
 const AUTH_KEY = "gha-cron:auth";
 const USER_KEY = "gha-cron:user";
 const EXPIRED_KEY = "gha-cron:expired";
+const LOGIN_KEY = "gha-cron:login-started";
+const LOGIN_MAX_AGE = 30 * 60_000;
+const REVOKE_URL = "https://github.com/settings/apps/authorizations";
+// Inside a frame (another site embedding this page) the sign-in is not used at all.
+const framed = (() => {
+  try {
+    return window.top !== window.self;
+  } catch {
+    return true;
+  }
+})();
 // Intl objects are created on first use: the first one loads locale data, which is slow on phones.
 let localTzValue;
 function localTz() {
@@ -156,6 +167,25 @@ function icon(name, cls = "icon") {
   svg.append(use);
   return svg;
 }
+/** What a cron expression means, in this language; patterns it cannot word fall back to English (marked lang="en"). */
+function described(cron, props = {}) {
+  let text = null;
+  try {
+    text = describeIn(cron, D.lang);
+  } catch {
+    /* fall back */
+  }
+  return text ? h("span", props, text) : h("span", { ...props, lang: "en" }, describe(cron, "en"));
+}
+/**
+ * The time zone as the line writes it. Engines give some zones another name ("Asia/Ho_Chi_Minh" → "Asia/Saigon",
+ * "Asia/Kolkata" → "Asia/Calcutta"): the written name is shown then. Only a difference in case is corrected.
+ * Same function in build.mjs.
+ */
+function tzName(spec) {
+  const m = [...String(spec.raw || "").matchAll(/(?:^|\s)(?:timezone|tz)=(["']?)([^\s"']+)\1(?=\s|$)/gi)].pop();
+  return m && m[2].toLowerCase() !== String(spec.timezone).toLowerCase() ? m[2] : spec.timezone;
+}
 /** Only https URLs from API responses become links or images. */
 const safeUrl = (u) => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
 /** A link to GitHub that opens in a new tab (the dashboard stays open). */
@@ -163,19 +193,41 @@ function ext(href, ...children) {
   const url = safeUrl(href);
   return url ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, ...children) : h("span", {}, ...children);
 }
+/** Marks a control so it keeps the focus (and a <details> its open state) when the dashboard is drawn again. */
+function keyed(el, key) {
+  el.dataset.key = key;
+  return el;
+}
 const relSpan = (ts) => h("span", { class: "rel", dataset: { ts: String(ts) } }, rel(ts));
 setInterval(() => {
   for (const el of document.querySelectorAll(".rel[data-ts]")) el.textContent = rel(Number(el.dataset.ts));
 }, 15_000);
 
+/** A short message in the status area. It stays while the pointer or the focus is on it (it can hold a link). */
 function toast(content, ms = 5000) {
   const el = $("#toast");
   set(el, content);
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => el.replaceChildren(), ms);
+  toast.ms = ms;
+  toast.arm();
 }
-function notice(kind, ...content) {
-  $("#notice").append(h("div", { class: `notice notice-${kind}`, role: kind === "err" ? "alert" : null }, icon("alert"), h("div", {}, ...content)));
+toast.arm = () => {
+  const el = $("#toast");
+  clearTimeout(toast.t);
+  if (el.matches(":hover") || el.contains(document.activeElement)) return;
+  toast.t = setTimeout(() => el.replaceChildren(), toast.ms);
+};
+function setupToast() {
+  const el = $("#toast");
+  el.addEventListener("mouseenter", () => clearTimeout(toast.t));
+  el.addEventListener("focusin", () => clearTimeout(toast.t));
+  el.addEventListener("mouseleave", () => el.childNodes.length && toast.arm());
+  el.addEventListener("focusout", (e) => !el.contains(e.relatedTarget) && el.childNodes.length && toast.arm());
+}
+/** A message at the top of the page. Errors (and `alert`) are announced at once. */
+function notice(kind, content, alert = kind === "err") {
+  const el = h("div", { class: `notice notice-${kind}`, role: alert ? "alert" : null }, icon("alert"), h("div", {}, content));
+  $("#notice").append(el);
+  return el;
 }
 
 // ---------------------------------------------------------------- messages from the Worker (Japanese) → this language
@@ -192,6 +244,7 @@ const SERVER = new Map([
   ["インストールが一時停止中のためスキップしました", "skipSuspended"],
   ["リポジトリがアーカイブされているためスキップしました", "skipArchived"],
   ["実行予定時刻を1時間以上過ぎていたためスキップしました", "skipLate"],
+  ["処理が多すぎるため途中で止めました。少し待ってから再読み込みしてください", "busy"],
 ]);
 const SERVER_PREFIX = [
   ["このスケジュールにはエラーがあります: ", "scheduleHasError"],
@@ -215,18 +268,20 @@ function scheduleError(s) {
 
 // ---------------------------------------------------------------- theme (system → light → dark)
 const THEMES = ["system", "light", "dark"];
+/** Sets an attribute only if it changes (a write to <html> makes the browser check the styles of the whole page). */
+const attr = (el, name, value) => el.getAttribute(name) !== value && el.setAttribute(name, value);
 function applyTheme(pref) {
   if (pref === "system") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", pref);
-  root.setAttribute("data-theme-pref", pref);
+  else attr(root, "data-theme", pref);
+  attr(root, "data-theme-pref", pref);
   const btn = $("#theme-btn");
   if (btn) {
-    btn.setAttribute("aria-label", D.theme[pref]);
-    btn.title = D.theme[pref];
+    attr(btn, "aria-label", D.theme[pref]);
+    attr(btn, "title", D.theme[pref]);
   }
   for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
     const scheme = (m.getAttribute("media") || "").includes("dark") ? "dark" : "light";
-    m.setAttribute("content", D.themeColors[pref === "system" ? scheme : pref]);
+    attr(m, "content", D.themeColors[pref === "system" ? scheme : pref]);
   }
 }
 function setupTheme() {
@@ -282,6 +337,7 @@ function setupCopy() {
     btn.addEventListener("click", async () => {
       const ok = await copyText(document.getElementById(btn.dataset.copy)?.textContent ?? "");
       label.textContent = ok ? S.copied : S.copyFailed;
+      toast(label.textContent, 2000); // the status area announces it
       clearTimeout(btn._t);
       btn._t = setTimeout(() => (label.textContent = S.copy), 1600);
     });
@@ -292,6 +348,7 @@ function setupCopy() {
 const state = { token: null, user: null, data: null, error: null, loading: false, showAll: false, polls: 0, pollTimer: 0 };
 
 function loadAuth() {
+  if (framed) return null;
   try {
     const a = JSON.parse(local.get(AUTH_KEY) || "null");
     if (a?.token && (!a.expiresAt || a.expiresAt > Date.now() + 60_000)) return a.token;
@@ -303,9 +360,41 @@ function loadAuth() {
   return null;
 }
 function saveAuth(token, expiresIn) {
+  // A new sign-in replaces the old one: revoke the old token at GitHub too.
+  let old = null;
+  try {
+    old = JSON.parse(local.get(AUTH_KEY) || "null")?.token;
+  } catch {
+    /* none */
+  }
+  if (old && old !== token) revoke(old);
   local.set(AUTH_KEY, JSON.stringify({ token, expiresAt: expiresIn ? Date.now() + Number(expiresIn) * 1000 : null }));
   local.del(EXPIRED_KEY);
   session.del(USER_KEY);
+}
+/** Revokes a token at GitHub (through the Worker). Resolves to true when GitHub confirmed it. */
+async function revoke(token) {
+  try {
+    const res = await fetch(`${API_BASE}/auth/logout`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+// Sign-in (login CSRF): a token in the URL is used only if this browser started a sign-in or an install
+// from this site in the last 30 minutes. Someone else's link with their own #access_token=… is ignored.
+const authLink = (a) => a.href.startsWith(`${API_BASE}/auth/login`) || a.href.startsWith(D.appUrl);
+function setupLoginMark() {
+  const mark = (e) => {
+    const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+    if (a && authLink(a)) local.set(LOGIN_KEY, String(Date.now()));
+  };
+  for (const type of ["click", "auxclick", "contextmenu"]) document.addEventListener(type, mark, true);
+}
+function loginStartedHere() {
+  const t = Number(local.get(LOGIN_KEY));
+  local.del(LOGIN_KEY);
+  return isLocalPage || (t > 0 && Date.now() - t < LOGIN_MAX_AGE);
 }
 function clearAuth(expired) {
   local.del(AUTH_KEY);
@@ -314,6 +403,7 @@ function clearAuth(expired) {
   state.token = null;
   state.user = null;
   state.data = null;
+  drawn = "";
 }
 
 async function api(path, init = {}) {
@@ -329,24 +419,24 @@ async function api(path, init = {}) {
   if (res.status === 401 && state.token) {
     clearAuth(true);
     renderAll();
-    showExpired();
+    showExpired(true);
   }
   if (!res.ok) throw Object.assign(new Error(serverText(body.error) || `HTTP ${res.status}`), { status: res.status });
   return body;
 }
 
+const userOf = (u) => ({ login: typeof u?.login === "string" ? u.login : "", avatar_url: safeUrl(u?.avatar_url), html_url: safeUrl(u?.html_url) });
 async function loadUser() {
   try {
-    const cached = JSON.parse(session.get(USER_KEY) || "null");
-    if (cached?.login) return (state.user = cached);
+    const cached = userOf(JSON.parse(session.get(USER_KEY) || "null"));
+    if (cached.login) return (state.user = cached);
   } catch {
     /* refetch */
   }
   try {
-    const res = await fetch("https://api.github.com/user", { headers: { authorization: `Bearer ${state.token}`, accept: "application/vnd.github+json" } });
+    const res = await fetch(`${D.githubApi}/user`, { headers: { authorization: `Bearer ${state.token}`, accept: "application/vnd.github+json" } });
     if (!res.ok) return; // the Worker API decides whether the sign-in is still valid
-    const u = await res.json();
-    state.user = { login: String(u.login || ""), avatar_url: safeUrl(u.avatar_url), html_url: safeUrl(u.html_url) };
+    state.user = userOf(await res.json());
     session.set(USER_KEY, JSON.stringify(state.user));
   } catch {
     /* the page works without the avatar */
@@ -358,23 +448,33 @@ async function logout() {
   clearAuth(false);
   renderAll();
   $("#account a, #account button")?.focus();
-  if (token) fetch(`${API_BASE}/auth/logout`, { method: "POST", headers: { authorization: `Bearer ${token}` } }).catch(() => {});
   toast(S.signedOut);
+  if (token && !(await revoke(token))) {
+    notice("warn", [S.revokeFailed, " ", h("a", { href: REVOKE_URL, target: "_blank", rel: "noopener noreferrer" }, S.revokeLink)], true);
+  }
 }
-function showExpired() {
+/** "Your sign-in has expired." When it replaces what had the focus (a request failed), the link takes the focus. */
+function showExpired(takeFocus) {
   if ($("#notice [data-expired]")) return;
-  notice("warn", h("span", { "data-expired": "" }, S.expired, " "), h("a", { href: loginUrl() }, S.signInAgain));
+  const a = document.activeElement;
+  const lost = !a || a === document.body || !a.isConnected || (a.checkVisibility && !a.checkVisibility());
+  const link = h("a", { href: loginUrl() }, S.signInAgain);
+  notice("warn", [h("span", { "data-expired": "" }, S.expired, " "), link], true);
+  if (takeFocus && lost) link.focus();
 }
 
 // ---------------------------------------------------------------- header account area
 let signedOutAccount = [];
+let accountShows = "signed-out"; // the build's sign-in button
 function renderAccount() {
   const el = $("#account");
   if (!state.token) {
-    set(el, signedOutAccount.map((n) => n.cloneNode(true)));
-    for (const a of el.querySelectorAll("a")) a.href = loginUrl();
+    if (accountShows !== "signed-out") set(el, signedOutAccount.map((n) => n.cloneNode(true)));
+    accountShows = "signed-out";
+    for (const a of el.querySelectorAll("a")) attr(a, "href", loginUrl());
     return;
   }
+  accountShows = "signed-in";
   const u = state.user;
   const avatar = u?.avatar_url ? `${u.avatar_url}${u.avatar_url.includes("?") ? "&" : "?"}s=64` : null;
   set(
@@ -418,14 +518,14 @@ function nextCell(s) {
   return [
     h("span", { class: "when" }, fmt(s.next_run_at, s.timezone)),
     h("span", { class: "sub" }, relSpan(s.next_run_at), s.timezone !== localTz() ? ` · ${fill(S.yourTime, { time: fmt(s.next_run_at) })}` : ""),
-    upcoming.length ? h("details", { class: "history" }, h("summary", {}, S.laterRuns), h("ol", {}, upcoming.map((t) => h("li", {}, fmt(t, s.timezone))))) : null,
+    upcoming.length ? keyed(h("details", { class: "history" }, h("summary", {}, S.laterRuns), h("ol", {}, upcoming.map((t) => h("li", {}, fmt(t, s.timezone))))), `later:${s.id}`) : null,
   ];
 }
 function historyDetails(s) {
   if (!s.runs?.length) return null;
   return h(
     "details",
-    { class: "history" },
+    { class: "history", dataset: { key: `hist:${s.id}` } },
     h("summary", {}, fill(S.history, { n: num(s.runs.length) })),
     h(
       "ol",
@@ -439,7 +539,7 @@ function historyDetails(s) {
           fmt(r.scheduled_at, s.timezone),
           r.trigger === "manual" ? ` · ${S.manual}` : "",
           r.status !== -1 && r.trigger !== "manual" && r.dispatched_at ? ` · ${fill(S.late, { d: dur(r.dispatched_at - r.scheduled_at) })}` : "",
-          safeUrl(r.run_url) ? [" · ", ext(r.run_url, S.log)] : "",
+          safeUrl(r.run_url) ? [" · ", keyed(ext(r.run_url, S.log), `log:${s.id}:${r.scheduled_at}:${r.trigger}`)] : "",
           r.error && r.status !== 200 && r.status !== 204 ? h("span", { class: "lasterr" }, serverText(r.error)) : null,
         ),
       ),
@@ -457,16 +557,18 @@ function lastCell(s) {
       { class: "sub" },
       relSpan(s.last_run_at),
       delay != null && s.last_status !== -1 ? ` · ${fill(S.late, { d: dur(delay) })}` : "",
-      safeUrl(s.last_run_url) ? [" · ", ext(s.last_run_url, S.runLog)] : "",
+      safeUrl(s.last_run_url) ? [" · ", keyed(ext(s.last_run_url, S.runLog), `last:${s.id}`)] : "",
     ),
     s.last_error ? h("span", { class: "lasterr" }, serverText(s.last_error)) : null,
     historyDetails(s),
   ];
 }
 
+const busy = (btn, on) => (on ? btn.setAttribute("aria-disabled", "true") : btn.removeAttribute("aria-disabled"));
+const isBusy = (btn) => btn.getAttribute("aria-disabled") === "true";
 async function runNow(repo, s, btn) {
-  if (!confirm(fill(S.confirmRun, { file: fileName(s), repo: repo.full_name }))) return;
-  btn.disabled = true;
+  if (isBusy(btn) || !confirm(fill(S.confirmRun, { file: fileName(s), repo: repo.full_name }))) return;
+  busy(btn, true);
   try {
     const r = await api(`/api/schedules/${encodeURIComponent(s.id)}/dispatch`, { method: "POST" });
     toast([S.started, safeUrl(r.run_url) ? [" ", ext(r.run_url, S.openLog)] : ""], 8000);
@@ -474,11 +576,12 @@ async function runNow(repo, s, btn) {
   } catch (e) {
     toast(fill(S.runFailed, { error: e.message }), 8000);
   } finally {
-    btn.disabled = false;
+    busy(btn, false);
   }
 }
 async function resync(repo, btn) {
-  btn.disabled = true;
+  if (isBusy(btn)) return;
+  busy(btn, true);
   set(btn, h("span", { class: "spinner", "aria-hidden": "true" }), h("span", {}, S.syncing));
   try {
     const r = await api(`/api/repositories/${encodeURIComponent(repo.id)}/sync`, { method: "POST" });
@@ -487,39 +590,50 @@ async function resync(repo, btn) {
     toast(fill(S.resyncFailed, { error: e.message }), 8000);
   }
   await loadInstallations();
+  // The dashboard is drawn again only if something changed: put this button back either way.
+  set(btn, icon("refresh"), h("span", {}, S.resync));
+  busy(btn, false);
 }
 
 function scheduleRows(repo, s) {
   const file = fileName(s);
   const err = scheduleError(s);
-  const why = !repo.can_dispatch ? S.noWrite : err ? S.fixFirst : S.runNowTitle;
-  const btn = h("button", { class: "btn btn-ghost btn-sm", type: "button", disabled: !!err || !repo.can_dispatch, title: why }, icon("play"), h("span", {}, S.runNow));
+  const errId = `err-${s.id}`;
+  // A button that can't run says why in visible text next to it (no write access) or in the error row below.
+  const why = !repo.can_dispatch ? `nowrite-${repo.id}` : err ? `${errId} fix-${s.id}` : null;
+  const btn = h(
+    "button",
+    { class: "btn btn-ghost btn-sm", type: "button", disabled: !!why, title: why ? null : S.runNowTitle, "aria-describedby": why, dataset: { key: `run:${s.id}` } },
+    icon("play"),
+    h("span", {}, S.runNow),
+  );
   btn.addEventListener("click", () => runNow(repo, s, btn));
+  // Roles: the table stays a table for screen readers when narrow screens stack it (see build.mjs, tableRoles).
   const rows = [
     h(
       "tr",
-      {},
+      { role: "row" },
       h(
         "td",
-        { "data-label": S.colWorkflow },
-        ext(s.actions_url, h("span", { class: "wf-name" }, s.workflow_name || file)),
-        h("span", { class: "sub" }, ext(s.file_url, `${file}:${s.line}`)),
+        { role: "cell", "data-label": S.colWorkflow },
+        keyed(ext(s.actions_url, h("span", { class: "wf-name" }, s.workflow_name || file)), `wf:${s.id}`),
+        h("span", { class: "sub" }, keyed(ext(s.file_url, `${file}:${s.line}`), `file:${s.id}`)),
       ),
       h(
         "td",
-        { "data-label": S.colSchedule },
+        { role: "cell", "data-label": S.colSchedule },
         h("span", { class: "cron" }, s.cron),
         " ",
-        h("span", { class: "badge" }, s.timezone),
-        err ? null : h("span", { class: "desc" }, describe(s.cron, D.lang)),
+        h("span", { class: "badge" }, err ? s.timezone : tzName(s)),
+        err ? null : described(s.cron, { class: "desc" }),
         chips(s),
       ),
-      h("td", { "data-label": S.colNext }, nextCell(s)),
-      h("td", { "data-label": S.colLast }, lastCell(s)),
-      h("td", { class: "cell-actions" }, btn),
+      h("td", { role: "cell", "data-label": S.colNext }, nextCell(s)),
+      h("td", { role: "cell", "data-label": S.colLast }, lastCell(s)),
+      h("td", { role: "cell", class: "cell-actions" }, btn),
     ),
   ];
-  if (err) rows.push(h("tr", { class: "err-row" }, h("td", { colspan: "5" }, h("div", { class: "errbox" }, icon("alert"), h("span", {}, err)))));
+  if (err) rows.push(h("tr", { class: "err-row", role: "row" }, h("td", { role: "cell", colspan: "5" }, h("div", { class: "errbox" }, icon("alert"), h("span", { id: errId }, err), " ", h("span", { class: "vh", id: `fix-${s.id}` }, S.fixFirst)))));
   return rows;
 }
 function syncStatus(repo) {
@@ -530,7 +644,7 @@ function syncStatus(repo) {
   return null;
 }
 function repoCard(repo) {
-  const btn = h("button", { class: "btn btn-ghost btn-sm", type: "button", title: S.resyncTitle }, icon("refresh"), h("span", {}, S.resync));
+  const btn = h("button", { class: "btn btn-ghost btn-sm", type: "button", title: S.resyncTitle, dataset: { key: `sync:${repo.id}` } }, icon("refresh"), h("span", {}, S.resync));
   btn.addEventListener("click", () => resync(repo, btn));
   return h(
     "article",
@@ -538,31 +652,32 @@ function repoCard(repo) {
     h(
       "div",
       { class: "repo-head" },
-      ext(repo.html_url, h("span", { class: "repo-name" }, repo.full_name)),
+      keyed(ext(repo.html_url, h("span", { class: "repo-name" }, repo.full_name)), `repo:${repo.id}`),
       repo.private ? h("span", { class: "badge" }, S.private) : null,
       repo.archived ? h("span", { class: "badge badge-warn" }, S.archived) : null,
       repo.default_branch ? h("span", { class: "badge", title: S.branchTitle }, repo.default_branch) : null,
       h("div", { class: "sync" }, syncStatus(repo), btn),
     ),
     repo.sync?.error ? h("div", { class: "repo-empty" }, h("div", { class: "errbox" }, icon("alert"), h("span", {}, serverText(repo.sync.error)))) : null,
+    !repo.can_dispatch && repo.schedules.length ? h("p", { class: "repo-note muted", id: `nowrite-${repo.id}` }, S.noWrite) : null,
     repo.schedules.length
       ? h(
           "div",
           { class: "table-scroll" },
           h(
             "table",
-            { class: "sched" },
+            { class: "sched", role: "table" },
             h(
               "thead",
-              {},
+              { role: "rowgroup" },
               h(
                 "tr",
-                {},
-                [S.colWorkflow, S.colSchedule, S.colNext, S.colLast].map((t) => h("th", { scope: "col" }, t)),
-                h("th", { scope: "col" }, h("span", { class: "vh" }, S.colActions)),
+                { role: "row" },
+                [S.colWorkflow, S.colSchedule, S.colNext, S.colLast].map((t) => h("th", { scope: "col", role: "columnheader" }, t)),
+                h("th", { scope: "col", role: "columnheader" }, h("span", { class: "vh" }, S.colActions)),
               ),
             ),
-            h("tbody", {}, repo.schedules.map((s) => scheduleRows(repo, s))),
+            h("tbody", { role: "rowgroup" }, repo.schedules.map((s) => scheduleRows(repo, s))),
           ),
         )
       : h("div", { class: "repo-empty" }, repo.sync?.pending ? S.readingWorkflows : S.noCronRepo),
@@ -584,10 +699,27 @@ function renderSummary(insts) {
     avg != null ? stat(dur(avg), plural(S.avgDelay, recent.length)) : null,
   );
 }
+/** Draws the dashboard again only when its data changed, and keeps the focus and the open <details> where they were. */
+let drawn = "";
 function renderInstallations() {
   root.classList.toggle("authed", !!state.token);
   if (!state.token) return;
   const box = $("#installations");
+  const { now, ...data } = state.data || {};
+  const sig = JSON.stringify([data, state.showAll, state.loading && !state.data, state.data ? null : state.error]);
+  if (sig === drawn && box.childNodes.length) return;
+  drawn = sig;
+  const active = document.activeElement;
+  const focusKey = box.contains(active) ? active.closest("[data-key]")?.dataset.key : null;
+  const open = new Set([...box.querySelectorAll("details[open][data-key]")].map((d) => d.dataset.key));
+  draw(box);
+  for (const d of box.querySelectorAll("details[data-key]")) if (open.has(d.dataset.key)) d.open = true;
+  if (focusKey) {
+    const el = [...box.querySelectorAll("[data-key]")].find((x) => x.dataset.key === focusKey);
+    (el?.matches("details") ? el.querySelector("summary") : el)?.focus();
+  }
+}
+function draw(box) {
   if (state.loading && !state.data) {
     set(box, h("p", { class: "muted" }, h("span", { class: "spinner", "aria-hidden": "true" }), " ", S.loading));
     return;
@@ -619,7 +751,7 @@ function renderInstallations() {
           h("h3", {}, inst.account?.login || ""),
           h("span", { class: "muted" }, `${inst.repository_selection === "all" ? S.allRepos : S.selectedRepos} · ${plural(S.repoCount, repos.length)}`),
           inst.suspended ? h("span", { class: "badge badge-err" }, S.suspended) : null,
-          safeUrl(inst.settings_url) ? ext(inst.settings_url, S.installSettings) : null,
+          safeUrl(inst.settings_url) ? keyed(ext(inst.settings_url, S.installSettings), `inst:${inst.id ?? inst.account?.login}`) : null,
         ),
         visible.map(repoCard),
         visible.length ? null : h("div", { class: "card repo" }, h("div", { class: "repo-empty" }, S.noCronYet)),
@@ -709,19 +841,29 @@ function setupChecker() {
   };
   const placeholder = () => Array.from({ length: 8 }, () => h("li", { class: "run" }, h("b", {}, "—"), h("span", {}, " ")));
 
+  // While the line has an error, the runs and the snippet of the last valid line stay where they are (the page does
+  // not jump while someone types), dimmed and inert: out of the tab order and the accessibility tree.
+  const valid = [$("#runs-title"), runsEl, snippet.closest(".code-block")];
+
   let rendered = false;
   const render = (announce, now) => {
     rendered = true;
     const { spec, runs } = checkSpec(input.value);
     input.setAttribute("aria-invalid", spec.error ? "true" : "false");
+    input.setAttribute("aria-describedby", spec.error ? "checker-error checker-hint" : "checker-hint");
+    for (const el of valid) {
+      el.inert = !!spec.error;
+      el.classList.toggle("stale", !!spec.error);
+    }
     if (spec.error) {
-      set(status, h("span", { class: "badge badge-err" }, S.error), h("span", { class: "err-text" }, spec.error));
-      set(runsEl, placeholder());
+      set(status, h("span", { class: "badge badge-err" }, S.error), h("span", { class: "err-text", id: "checker-error" }, spec.error));
       if (announce) say(`${S.error}: ${spec.error}`, now);
       return { spec, runs };
     }
-    const text = describe(spec.cron, D.lang);
-    set(status, h("span", { class: "badge badge-ok" }, S.valid), h("span", {}, text), h("span", { class: "badge" }, spec.timezone), chips(spec));
+    const desc = described(spec.cron);
+    const text = desc.textContent;
+    const tz = tzName(spec);
+    set(status, h("span", { class: "badge badge-ok" }, S.valid), desc, h("span", { class: "badge" }, tz), chips(spec));
     set(
       runsEl,
       runs.length
@@ -731,7 +873,7 @@ function setupChecker() {
         : placeholder(),
     );
     set(snippet, yamlNodes(snippetLines(spec)));
-    if (announce) say(`${S.valid}: ${text} (${spec.timezone})`, now);
+    if (announce) say(`${S.valid}: ${text} (${tz})`, now);
     return { spec, runs };
   };
 
@@ -753,7 +895,7 @@ function setupChecker() {
                   line: `#cf-cron: ${spec.raw}`,
                   cron: spec.cron,
                   description: describe(spec.cron, "en"),
-                  timezone: spec.timezone,
+                  timezone: tzName(spec),
                   ref: spec.ref || "default branch",
                   inputs: spec.inputs || {},
                   next_runs_utc: runs.map((t) => new Date(t).toISOString()),
@@ -785,58 +927,118 @@ function setupPwa() {
   if ("serviceWorker" in navigator && window.isSecureContext) {
     addEventListener("load", () => navigator.serviceWorker.register(`${D.depth}sw.js`).catch(() => {}));
   }
-  const btn = $("#install-app");
+  // The footer item stays hidden until the browser offers installation.
+  const item = $("#install-app-item");
   let deferred = null;
   addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferred = e;
-    btn.hidden = false;
+    item.hidden = false;
   });
-  btn?.addEventListener("click", async () => {
+  $("#install-app")?.addEventListener("click", async () => {
     if (!deferred) return;
     deferred.prompt();
     await deferred.userChoice.catch(() => null);
     deferred = null;
-    btn.hidden = true;
+    item.hidden = true;
   });
-  addEventListener("appinstalled", () => (btn.hidden = true));
+  addEventListener("appinstalled", () => (item.hidden = true));
 }
 
 // ---------------------------------------------------------------- sections below the first screen
-// They start with content-visibility:auto (class "defer"), so the first layout covers only the first screen. After
-// load they are rendered one per idle period, so no single task gets long and anchors, find-in-page and
-// tools that read the layout see the finished page.
+// They start with content-visibility:auto (class "defer"), so the first layout covers only the first screen; the
+// browser renders a section by itself when it comes near the screen. After load they are rendered one per idle
+// period, so no single task gets long and anchors, find-in-page and tools that read the layout see the finished
+// page soon. Then the page is "settled" (smooth scrolling starts).
+// A link to a section that is clicked before that lays out everything first, so the jump lands on the section.
+// (Opened at a #section, reloaded or from history, the head script's "nodefer" has laid out everything already.)
 function renderDeferred() {
   const rest = [...document.querySelectorAll(".defer")];
+  const settle = () => root.classList.add("settled");
+  const flush = () => {
+    for (const el of rest.splice(0)) el.classList.remove("defer");
+    settle();
+  };
+  document.addEventListener("click", (e) => e.target instanceof Element && e.target.closest('a[href^="#"]') && rest.length && flush(), true);
+  addEventListener("beforeprint", flush);
+  const afterLoad = (cb) => (document.readyState === "complete" ? cb() : addEventListener("load", cb, { once: true }));
+  if (root.classList.contains("nodefer")) {
+    for (const el of rest.splice(0)) el.classList.remove("defer");
+    return afterLoad(settle); // the browser's own jump to the #section stays instant
+  }
   const idle = (cb) => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 500 }) : setTimeout(cb, 50));
   const next = () => {
     rest.shift()?.classList.remove("defer");
     if (rest.length) idle(next);
+    else settle();
   };
-  const start = () => idle(next);
-  if (document.readyState === "complete") start();
-  else addEventListener("load", start, { once: true });
+  afterLoad(() => idle(next));
+}
+
+// ---------------------------------------------------------------- print
+// Every answer is printed: closed <details> are opened for printing and closed again afterwards.
+function setupPrint() {
+  let opened = [];
+  addEventListener("beforeprint", () => {
+    for (const d of document.querySelectorAll("details:not([open]):not(.lang-menu)")) {
+      d.open = true;
+      opened.push(d);
+    }
+  });
+  addEventListener("afterprint", () => {
+    for (const d of opened) d.open = false;
+    opened = [];
+  });
 }
 
 // ---------------------------------------------------------------- boot
+/**
+ * Sign-in and install redirects come back as #access_token=…&expires_in=… (a fragment is never sent to a server),
+ * #error=… or #setup_action=install. Returns false if the page is about to go to another language.
+ */
+function readRedirect() {
+  if (framed || !location.hash.includes("=")) return true;
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!["access_token", "error", "setup_action", "login"].some((k) => p.has(k))) return true;
+  history.replaceState(null, "", location.pathname + location.search);
+  let signedIn = false;
+  let ignored = p.get("login") === "ignored";
+  if (p.get("access_token")) {
+    if (loginStartedHere()) {
+      saveAuth(p.get("access_token"), p.get("expires_in"));
+      signedIn = true;
+    } else {
+      ignored = true;
+    }
+  }
+  const installed = p.get("setup_action") === "install" && (signedIn || !!loadAuth());
+  // The root page has not gone to the visitor's language yet (see the head script): go now, without the token.
+  const to = root.getAttribute("data-lang-redirect");
+  if (to) {
+    location.replace(to + location.search + (ignored ? "#login=ignored" : installed ? "#setup_action=install" : ""));
+    return false;
+  }
+  if (ignored) notice("warn", [S.loginIgnored, " ", h("a", { href: loginUrl() }, S.signInAgain)]);
+  // GitHub's error text is not shown: it comes from the URL, which anyone can write.
+  if (p.get("error")) notice("err", /denied/i.test(p.get("error")) ? S.loginCancelled : S.loginFailed);
+  if (installed) toast(S.installed, 8000);
+  return true;
+}
+
 async function main() {
   signedOutAccount = [...$("#account").childNodes].map((n) => n.cloneNode(true));
-  // Sign-in and install redirects come back as #access_token=…&expires_in=… (a fragment is never sent to a server).
-  if (location.hash.includes("=")) {
-    const p = new URLSearchParams(location.hash.slice(1));
-    if (p.get("access_token")) saveAuth(p.get("access_token"), p.get("expires_in"));
-    history.replaceState(null, "", location.pathname + location.search);
-    if (p.get("error")) notice("err", fill(S.loginFailed, { error: p.get("error") }));
-    if (p.get("setup_action") === "install") toast(S.installed, 8000);
-  }
+  if (!readRedirect()) return;
   state.token = loadAuth();
-  if (isLocalPage) for (const a of document.querySelectorAll('a[href*="/auth/login"]')) a.href = loginUrl();
+  if (isLocalPage) for (const a of document.querySelectorAll('a[href*="/auth/login"]')) attr(a, "href", loginUrl());
 
+  setupToast();
+  setupLoginMark();
   setupTheme();
   setupLanguages();
   setupCopy();
   setupChecker();
   setupPwa();
+  setupPrint();
   renderDeferred();
   $("#show-all").addEventListener("change", (e) => {
     state.showAll = e.target.checked;
@@ -844,7 +1046,7 @@ async function main() {
   });
   $("#reload").addEventListener("click", () => loadInstallations());
 
-  if (!state.token && local.get(EXPIRED_KEY)) showExpired();
+  if (!state.token && !framed && local.get(EXPIRED_KEY)) showExpired(false);
   renderAll();
   if (state.token) await Promise.all([loadUser().then(renderAccount), loadInstallations()]);
 }

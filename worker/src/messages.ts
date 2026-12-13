@@ -96,7 +96,7 @@ export const MESSAGES: Record<Locale, ParseMessages> = {
     unknownTimezone: (tz) => `Múi giờ không xác định: ${tz} (ví dụ: Asia/Tokyo, UTC)`,
     emptyRef: "ref đang để trống",
     emptyInputName: (t) => `Tên input đang để trống: ${t}`,
-    unknownOption: (k) => `Tùy chọn không xác định: ${k} (dùng timezone=, ref= hoặc inputs.TÊN=)`,
+    unknownOption: (k) => `Tùy chọn không xác định: ${k} (dùng timezone=, ref= hoặc inputs.NAME=)`,
     noCron: "Thiếu biểu thức cron (ví dụ: #cf-cron: 0 9 * * * timezone=Asia/Tokyo)",
     unknownNickname: (n) => `Biệt danh không xác định: ${n} (${NICKS})`,
     fieldCount: (c, n) => `Biểu thức cron gồm 5 trường: phút giờ ngày tháng thứ ("${c}" có ${n} trường)`,

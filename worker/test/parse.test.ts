@@ -162,7 +162,7 @@ describe("localized parse errors", () => {
     expect(parseSpec("0 9 * * * timezone=Mars/Base", 1, NOW, messagesFor("zh-CN")).error).toBe("未知的时区：Mars/Base（例如 Asia/Tokyo、UTC）");
     expect(parseSpec(`0 9 * * * inputs.a="x`, 1, NOW, messagesFor("ko")).error).toBe("닫히지 않은 따옴표가 있습니다");
     expect(parseSpec("0 9 * * * color=red tz=", 1, NOW, messagesFor("vi")).error).toBe(
-      "Tùy chọn không xác định: color (dùng timezone=, ref= hoặc inputs.TÊN=) / timezone đang để trống",
+      "Tùy chọn không xác định: color (dùng timezone=, ref= hoặc inputs.NAME=) / timezone đang để trống",
     );
     expect(messagesFor("fr")).toBe(MESSAGES.en);
     const wf = parseWorkflow("on:\n  #cf-cron: 0 9 * * *\njobs: {}\n", NOW, MESSAGES.en);

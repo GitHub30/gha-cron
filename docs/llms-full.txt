@@ -15,7 +15,7 @@ GitHub's `schedule:` trigger often starts runs many minutes late. gha-cron reads
 
 ## How it works
 
-1. **Install the GitHub App**: Choose the repositories. The App reads workflow files and starts workflows; it can't change your code.
+1. **Install the GitHub App**: Choose the repositories. gha-cron reads their workflow files and starts workflows; the App has no write access to your code.
 2. **Add a #cf-cron: line**: Put it under `on:`, next to `workflow_dispatch:`. It's a YAML comment, so GitHub ignores it and only gha-cron reads it.
 3. **Push to the default branch**: A push webhook makes gha-cron read the file within seconds. From then on, the Worker sends `workflow_dispatch` on schedule.
 
@@ -64,6 +64,14 @@ jobs:
 - `#cf-cron: 0 0 L * * timezone=America/New_York ref=release` — At 00:00, on the last day of the month (America/New_York)
 - `#cf-cron: @daily inputs.target="all users"` — At 00:00, every day (UTC)
 
+## Cron checker
+
+https://github30.github.io/gha-cron/#checker checks one `#cf-cron:` line and lists its next runs. It runs in the browser, sends nothing and needs no sign-in. In browsers with WebMCP, the page offers it as the read-only tool `check_cf_cron`: pass the text after `#cf-cron:` (for example `0 9 * * 1-5 timezone=Asia/Tokyo`) and it returns whether the line is valid, what it means and the next run times in UTC.
+
+## Dashboard
+
+After "Sign in with GitHub" on the page, https://github30.github.io/gha-cron/#schedules lists the signed-in user's schedules: each one's next run, last result, delay and last 20 runs, with "Run now" (sends `workflow_dispatch` as that user) and "Resync" (reads the workflow files again).
+
 ## gha-cron compared with GitHub's schedule: trigger
 
 | Feature | GitHub `schedule:` | gha-cron |
@@ -111,7 +119,7 @@ Add `timezone=` (or `tz=`) with an IANA name, such as `timezone=Europe/London`. 
 
 Actions: write (to start workflows), Contents: read (to read workflow files) and Metadata: read. It receives push and repository events so it notices changed workflows.
 
-It can't change your code, issues or settings, and you choose the repositories it can see.
+You choose the repositories it can see. It has no write access to code, issues or repository settings. Actions: write would also let it cancel, re-run or delete workflow runs and turn workflows on or off, and Contents: read covers every file in those repositories; gha-cron only reads workflow files and sends `workflow_dispatch`.
 
 ### Where is my sign-in token stored?
 

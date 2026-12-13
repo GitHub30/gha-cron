@@ -6,6 +6,8 @@ export const SITE = {
   url: "https://github30.github.io/gha-cron/",
   /** The Worker (see worker/wrangler.jsonc). */
   apiBase: "https://gha-cron.6j.workers.dev",
+  /** The GitHub REST API (the dashboard reads the signed-in user's name and avatar from it). */
+  githubApi: "https://api.github.com",
   /** The GitHub App created by /setup on the Worker (GET /api/config reports these). */
   appUrl: "https://github.com/apps/actions-cron",
   appName: "Actions Cron",

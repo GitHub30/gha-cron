@@ -63,23 +63,57 @@ function md(s, vars = {}) {
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, href) => `<a href="${href}">${text}</a>`);
-  // Short code stays on one line (no "#cf-" / "cron:" split at the hyphen); long code may still wrap on narrow screens.
-  const visible = (c) => c.replace(/&(?:amp|lt|gt|quot|#39);/g, "x").length;
-  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code${visible(codes[i]) <= 24 ? ' class="nw"' : ""}>${codes[i]}</code>`);
+  const unesc = (c) => c.replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[e]);
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => codeHtml(unesc(codes[i])));
 }
-/** The same text without markup (meta tags, JSON-LD, llms.txt). */
-const plain = (s, vars = {}) =>
-  fill(s, vars)
+/** Width in monospace columns (CJK characters take two). */
+const cols = (s) => [...s].reduce((n, ch) => n + (/[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/.test(ch) ? 2 : 1), 0);
+/** Splits code at spaces that are not inside […], <…> or "…". */
+function codeWords(s) {
+  const out = [];
+  let cur = "";
+  let depth = 0;
+  let quote = false;
+  for (const ch of s) {
+    if (ch === '"') quote = !quote;
+    else if (!quote && (ch === "[" || ch === "<")) depth++;
+    else if (!quote && (ch === "]" || ch === ">") && depth) depth--;
+    if (ch === " " && !depth && !quote) {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+/**
+ * Inline code. Browsers may break code after "-" or "/" ("#cf-" / "cron:", "1-" / "5"). Short code stays on one line;
+ * longer code breaks only between its words, and a word is broken only if it is too long for a narrow screen.
+ */
+const NW_COLS = 20;
+function codeHtml(raw) {
+  if (cols(raw) <= NW_COLS) return `<code class="nw">${esc(raw)}</code>`;
+  const word = (w) => (w.length > 1 && cols(w) <= NW_COLS && /[^\p{L}\p{N}_]/u.test(w) ? `<span class="nw">${esc(w)}</span>` : esc(w));
+  return `<code>${codeWords(raw).map(word).join(" ")}</code>`;
+}
+/** The same text without markup (meta tags, JSON-LD, llms.txt). Code is set aside first: `* * * * *` is not emphasis. */
+function plain(s, vars = {}) {
+  const codes = [];
+  return fill(s, vars)
+    .replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`)
     .replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1");
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => codes[i]);
+}
 /** Markdown for llms.txt (links kept). */
 const mdText = (s, vars = {}) => fill(s, vars).replace(/\*\*([^*]+)\*\*/g, "**$1**");
 function fill(s, vars) {
   return String(s).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
 const LINKS = { ...SOURCES, repo: SITE.repoUrl, app: SITE.appUrl, install: SITE.installUrl, article: SITE.articleUrl };
+/** The title of an English source quoted in every language (marked lang="en" on the other pages). */
+const BAKE_OFF_TITLE = "A Small Bake-Off for Unreliable GitHub Scheduling";
 
 // ---------------------------------------------------------------- CSS (tokens for light / dark)
 const TOKENS = {
@@ -137,11 +171,26 @@ const TOKENS = {
   "shadow-xl": ["0 24px 60px -24px rgb(30 27 75 / .45), 0 4px 12px rgb(15 23 42 / .08)", "0 24px 60px -20px rgb(0 0 0 / .8), 0 4px 12px rgb(0 0 0 / .45)"],
 };
 export const THEME_COLORS = { light: TOKENS.bg[0], dark: TOKENS.bg[1] };
+// Paper: always the light colors, and the code blocks dark on white (backgrounds are usually not printed).
+const PRINT = {
+  ...Object.fromEntries(Object.entries(TOKENS).map(([k, v]) => [k, v[0]])),
+  "code-bg": "#ffffff",
+  "code-border": "#c3ccdb",
+  "code-text": "#0f172a",
+  "code-muted": "#526077",
+  "code-key": "#1d4ed8",
+  "code-value": "#6d28d9",
+  "code-comment": "#526077",
+  "code-hl-bg": "transparent",
+  "code-hl-line": "#b45309",
+  "code-hl-text": "#92400e",
+};
 const vars = (i) => Object.entries(TOKENS).map(([k, v]) => `--${k}:${v[i]}`).join(";");
 const css =
   `:root{color-scheme:light;${vars(0)}}` +
   `@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;${vars(1)}}}` +
   `:root[data-theme=dark]{color-scheme:dark;${vars(1)}}` +
+  `@media print{:root,:root[data-theme],:root:not([data-theme=light]){color-scheme:light;${Object.entries(PRINT).map(([k, v]) => `--${k}:${v}`).join(";")}}}` +
   read("site/src/style.css")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\s*\n\s*/g, "")
@@ -159,17 +208,25 @@ const APP_URL = `app.js?v=${hash(appSrc)}`;
 // ---------------------------------------------------------------- inline head script
 // Runs before the first paint: applies the saved theme; on the root page it also sends people to
 // their language (saved choice first, then the browser's languages). Language pages never redirect.
+// A sign-in comes back as #access_token=…: then the root page does not redirect here. app.js takes the token
+// out of the URL first and redirects after that, so the token is not written into a second history entry.
 const LANG_KEY = "gha-cron:lang";
 const AUTH_KEY = "gha-cron:auth"; // must match app.js
 const THEME_KEY = "gha-cron:theme";
 function headScript(isRoot) {
   const targets = JSON.stringify(Object.fromEntries(LANGS.filter((l) => l !== DEFAULT).map((l) => [l, pathOf(l)])));
   const redirect = isRoot
-    ? `var L=${targets},p=localStorage.getItem("${LANG_KEY}");if(!p){var a=navigator.languages||[navigator.language||""];for(var i=0;i<a.length;i++){var c=String(a[i]).toLowerCase().split("-")[0];if(c==="${DEFAULT}"||L[c]){p=c;break}}}if(p&&L[p])location.replace(L[p]+location.search+location.hash);`
+    ? `try{var L=${targets},o=Object.prototype.hasOwnProperty,p=localStorage.getItem("${LANG_KEY}");if(p!=="${DEFAULT}"&&!o.call(L,p)){p=null;var a=navigator.languages||[navigator.language||""];for(var i=0;i<a.length;i++){var c=String(a[i]).toLowerCase().split("-")[0];if(c==="${DEFAULT}"||o.call(L,c)){p=c;break}}}if(p&&o.call(L,p)){if(/[#&]access_token=/.test(location.hash))d.setAttribute("data-lang-redirect",L[p]);else location.replace(L[p]+location.search+location.hash)}}catch(e){}`
     : "";
   // "authed" shows the dashboard before the first paint for people who are signed in (no layout shift).
-  const authed = `var a=JSON.parse(localStorage.getItem("${AUTH_KEY}")||"null");if(a&&a.token&&(!a.expiresAt||a.expiresAt>Date.now()+6e4)||/[#&]access_token=/.test(location.hash))d.classList.add("authed");`;
-  return `(function(){var d=document.documentElement;d.classList.add("js");try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark"){d.setAttribute("data-theme",t);d.setAttribute("data-theme-pref",t)}${redirect}${authed}}catch(e){}})();`;
+  // Not inside a frame: app.js does not use the sign-in there.
+  const authed = `try{if(window.top===window.self){var s=JSON.parse(localStorage.getItem("${AUTH_KEY}")||"null");if(s&&s.token&&(!s.expiresAt||s.expiresAt>Date.now()+6e4)||/[#&]access_token=/.test(location.hash))d.classList.add("authed")}}catch(e){}`;
+  // The saved theme, and the browser's UI color (theme-color, above this script) to match it.
+  const theme = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark"){d.setAttribute("data-theme",t);d.setAttribute("data-theme-pref",t);var m=document.querySelectorAll('meta[name="theme-color"]');for(var j=0;j<m.length;j++)m[j].setAttribute("content",${JSON.stringify(THEME_COLORS)}[t])}}catch(e){}`;
+  // Opened at a #section, reloaded, or back/forward: every section is laid out at once (".nodefer" in style.css), so
+  // the browser scrolls to the right place.
+  const nodefer = `try{var n=performance.getEntriesByType&&performance.getEntriesByType("navigation")[0];if(location.hash.length>1||n&&(n.type==="reload"||n.type==="back_forward"))d.classList.add("nodefer")}catch(e){}`;
+  return `(function(){var d=document.documentElement;d.classList.add("js");${theme}${nodefer}${redirect}${authed}})();`;
 }
 
 // ---------------------------------------------------------------- page pieces
@@ -227,14 +284,38 @@ const EXAMPLES = (t) => [
   `@daily inputs.target="all users"`,
 ];
 
+/**
+ * The time zone as the line writes it. Engines give some zones another name ("Asia/Ho_Chi_Minh" → "Asia/Saigon",
+ * "Asia/Kolkata" → "Asia/Calcutta"): the written name is shown then. Only a difference in case is corrected.
+ * Same function in app.js.
+ */
+function tzName(spec) {
+  const m = [...String(spec.raw || "").matchAll(/(?:^|\s)(?:timezone|tz)=(["']?)([^\s"']+)\1(?=\s|$)/gi)].pop();
+  return m && m[2].toLowerCase() !== spec.timezone.toLowerCase() ? m[2] : spec.timezone;
+}
+
 function describeSpec(raw, t) {
   const s = cf.parseSpec(raw, 1, Date.parse(`${SITE.updated}T00:00:00Z`), cf.messagesFor(t.code));
   if (s.error) throw new Error(`example "${raw}" (${t.code}): ${s.error}`);
+  if (!cf.describeIn(s.cron, t.code)) throw new Error(`example "${raw}" (${t.code}): no ${t.code} description (it would fall back to English)`);
   return s;
 }
 
+/**
+ * Narrow screens show these tables as stacked blocks (display: block), and some browsers then stop exposing them
+ * as tables. Explicit roles keep the table semantics, so the visible labels (data-label) can stay decoration.
+ */
+const tableRoles = (html) =>
+  html
+    .replace(/<table class="([^"]*)">/g, '<table class="$1" role="table">')
+    .replace(/<(thead|tbody)>/g, '<$1 role="rowgroup">')
+    .replace(/<tr>/g, '<tr role="row">')
+    .replace(/<th scope="col">/g, '<th scope="col" role="columnheader">')
+    .replace(/<th scope="row">/g, '<th scope="row" role="rowheader">')
+    .replace(/<td(?=[ >])/g, '<td role="cell"');
+
 function codeBlock(id, title, lines, t) {
-  return `<div class="code-block"><div class="code-head"><span>${esc(title)}</span><button class="btn btn-sm copy-btn js-only" type="button" data-copy="${id}">${icon("copy")}<span>${esc(t.copy)}</span></button></div><pre id="${id}" tabindex="0"><code>${YAML(lines)}</code></pre></div>`;
+  return `<div class="code-block"><div class="code-head"><span id="${id}-title">${esc(title)}</span><button class="btn btn-sm copy-btn js-only" type="button" data-copy="${id}" aria-describedby="${id}-title">${icon("copy")}<span>${esc(t.copy)}</span></button></div><pre id="${id}" tabindex="0" role="region" aria-labelledby="${id}-title"><code>${YAML(lines)}</code></pre></div>`;
 }
 
 function langMenu(t, depth) {
@@ -244,7 +325,7 @@ function langMenu(t, depth) {
     const cur = l === t.code ? ` aria-current="true"` : "";
     return `<li><a href="${href}" hreflang="${o.htmlLang}" lang="${o.htmlLang}" data-lang="${l}"${cur}>${flag(o.flag)}<span>${esc(o.name)}</span>${l === t.code ? "" : `<span class="en-name" lang="${t.htmlLang}">${esc(t.langNames[l])}</span>`}${icon("check")}</a></li>`;
   }).join("");
-  return `<details class="menu lang-menu"><summary>${flag(t.flag)}<span class="lang-code" aria-hidden="true">${esc(t.code)}</span><span class="vh">${esc(t.langMenu.label)}: ${esc(t.name)}</span>${icon("chevron")}</summary><ul class="menu-list">${items}</ul></details>`;
+  return `<details class="menu lang-menu"><summary>${flag(t.flag)}<span class="lang-code" aria-hidden="true">${esc(t.code)}</span><span class="vh">${esc(t.langMenu.label)}: ${esc(t.name)} (${esc(t.code.toUpperCase())})</span>${icon("chevron")}</summary><ul class="menu-list">${items}</ul></details>`;
 }
 
 function page(l) {
@@ -281,8 +362,8 @@ function page(l) {
 <div class="hero-cta"><a class="btn btn-primary btn-lg" href="${esc(SITE.installUrl)}">${icon("github")}<span>${esc(t.hero.install)}</span></a><a class="btn btn-secondary btn-lg" href="#checker"><span>${esc(t.hero.try)}</span>${icon("arrow")}</a></div>
 <p class="hero-signin" id="hero-signin">${md(t.hero.signIn, v)}</p></div>
 <div class="hero-art"><figure class="window"><div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span class="window-title">.github/workflows/nightly.yml</span></div>
-<pre tabindex="0" aria-label="${esc(t.hero.codeLabel)}"><code>${YAML(heroYaml(t))}</code></pre>
-<figcaption class="window-note">${icon("clock")}<span>${esc(cf.describe(heroSpec.cron, t.code))} (${esc(heroSpec.timezone)})</span></figcaption></figure>
+<pre tabindex="0" role="region" aria-label="${esc(t.hero.codeLabel)}"><code>${YAML(heroYaml(t))}</code></pre>
+<figcaption class="window-note">${icon("clock")}<span>${esc(cf.describe(heroSpec.cron, t.code))} (${esc(tzName(heroSpec))})</span></figcaption></figure>
 <dl class="race"><div class="slow"><dt>${icon("alert")}<code>schedule:</code></dt><dd>${esc(t.hero.raceSlow)}</dd></div><div class="fast"><dt>${icon("check")}gha-cron</dt><dd>${esc(t.hero.raceFast)}</dd></div></dl>
 <p class="race-source">${md(t.hero.raceSource, v)}</p></div>
 </div></section>`;
@@ -311,7 +392,7 @@ function page(l) {
 <p id="checker-hint" class="hint">${md(t.checker.hint, v)}</p>
 <div id="checker-result">
 <p class="vh" id="checker-live" aria-live="polite" aria-atomic="true"></p>
-<div class="result-head" id="checker-status"><span class="badge badge-ok">${esc(t.app.valid)}</span><span>${esc(cf.describe(checkerSpec.cron, t.code))}</span><span class="badge">${esc(checkerSpec.timezone)}</span></div>
+<div class="result-head" id="checker-status"><span class="badge badge-ok">${esc(t.app.valid)}</span><span>${esc(cf.describe(checkerSpec.cron, t.code))}</span><span class="badge">${esc(tzName(checkerSpec))}</span></div>
 <p class="runs-title" id="runs-title">${esc(t.checker.runs)}</p>
 <ol class="runs" id="runs" aria-labelledby="runs-title">${runsPlaceholder}</ol>
 <noscript><p class="hint">${esc(t.checker.noscript)}</p></noscript>
@@ -330,26 +411,26 @@ ${codeBlock("checker-snippet", t.checker.snippet, ["on:", `  #cf-cron: ${checker
     .map((raw) => {
       const s = describeSpec(raw, t);
       const extras = [s.ref ? `ref=${s.ref}` : "", ...Object.entries(s.inputs || {}).map(([k, val]) => `${k}=${val}`)].filter(Boolean);
-      return `<tr><td data-label="${esc(t.guide.examplesHead[0])}"><code>#cf-cron: ${esc(raw)}</code></td><td data-label="${esc(t.guide.examplesHead[1])}">${esc(cf.describe(s.cron, t.code))} <span class="badge">${esc(s.timezone)}</span>${extras.length ? `<div class="chips">${extras.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}</td></tr>`;
+      return `<tr><td data-label="${esc(t.guide.examplesHead[0])}">${codeHtml(`#cf-cron: ${raw}`)}</td><td data-label="${esc(t.guide.examplesHead[1])}">${esc(cf.describe(s.cron, t.code))} <span class="badge">${esc(tzName(s))}</span>${extras.length ? `<div class="chips">${extras.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}</td></tr>`;
     })
     .join("");
   const guide = `<section id="guide" class="section section-alt defer" aria-labelledby="guide-title"><div class="wrap">
 <div class="section-head"><p class="kicker">${esc(t.guide.kicker)}</p><h2 id="guide-title">${esc(t.guide.title)}</h2><p class="section-lead">${md(t.guide.lead, v)}</p></div>
 <div class="guide-grid"><div><h3>${esc(t.guide.exampleTitle)}</h3>${codeBlock("guide-yaml", ".github/workflows/nightly.yml", guideYaml(t), t)}
 <ul class="bullets">${t.guide.notes.map((n) => `<li>${md(n, v)}</li>`).join("")}</ul></div>
-<div><h3>${esc(t.guide.syntaxTitle)}</h3><p class="syntax"><code>${esc(t.guide.syntax)}</code></p>
-<div class="table-wrap"><table class="ref stack"><tbody>${t.guide.table.map((r) => `<tr><th scope="row">${md(r.k)}</th><td>${md(r.v, v)}</td></tr>`).join("")}</tbody></table></div>
+<div><h3>${esc(t.guide.syntaxTitle)}</h3><p class="syntax">${codeHtml(t.guide.syntax)}</p>
+<div class="table-wrap">${tableRoles(`<table class="ref stack"><tbody>${t.guide.table.map((r) => `<tr><th scope="row">${md(r.k)}</th><td>${md(r.v, v)}</td></tr>`).join("")}</tbody></table>`)}</div>
 <h3>${esc(t.guide.examplesTitle)}</h3>
-<div class="table-wrap"><table class="examples stack"><thead><tr><th scope="col">${esc(t.guide.examplesHead[0])}</th><th scope="col">${esc(t.guide.examplesHead[1])}</th></tr></thead><tbody>${examples}</tbody></table></div></div></div>
+<div class="table-wrap">${tableRoles(`<table class="examples stack"><thead><tr><th scope="col">${esc(t.guide.examplesHead[0])}</th><th scope="col">${esc(t.guide.examplesHead[1])}</th></tr></thead><tbody>${examples}</tbody></table>`)}</div></div></div>
 </div></section>`;
 
   const mark = (ok, text) => `<span class="${ok ? "yes" : "no"}">${icon(ok ? "check" : "alert")}<span>${md(text, v)}</span></span>`;
   const compare = `<section id="compare" class="section defer" aria-labelledby="compare-title"><div class="wrap">
 <div class="section-head"><p class="kicker">${esc(t.compare.kicker)}</p><h2 id="compare-title">${esc(t.compare.title)}</h2><p class="section-lead">${md(t.compare.lead, v)}</p></div>
-<div class="table-wrap"><table class="compare stack"><thead><tr><th scope="col">${esc(t.compare.head[0])}</th><th scope="col">${md(t.compare.head[1])}</th><th scope="col">${md(t.compare.head[2])}</th></tr></thead><tbody>
+<div class="table-wrap">${tableRoles(`<table class="compare stack"><thead><tr><th scope="col">${esc(t.compare.head[0])}</th><th scope="col">${md(t.compare.head[1])}</th><th scope="col">${md(t.compare.head[2])}</th></tr></thead><tbody>
 ${t.compare.rows.map((r) => `<tr><th scope="row">${md(r[0])}</th><td data-label="${esc(plain(t.compare.head[1]))}">${mark(r[2], r[1])}</td><td data-label="${esc(plain(t.compare.head[2]))}">${mark(r[4], r[3])}</td></tr>`).join("")}
-</tbody></table></div>
-<p class="sources">${md(t.compare.sources, v)}</p>
+</tbody></table>`)}</div>
+<p class="sources">${md(t.compare.sources, v).replace(BAKE_OFF_TITLE, (m) => `<cite${t.code === "en" ? "" : ' lang="en"'}>${m}</cite>`)}</p>
 </div></section>`;
 
   const faq = `<section id="faq" class="section section-alt defer" aria-labelledby="faq-title"><div class="wrap">
@@ -367,7 +448,7 @@ ${t.compare.rows.map((r) => `<tr><th scope="row">${md(r[0])}</th><td data-label=
 <li><a href="${esc(SITE.appUrl)}">${icon("external")}${esc(t.footer.app)}</a></li>
 <li><a href="${depth}llms.txt">${icon("file")}${esc(t.footer.llms)}</a></li>
 <li><a href="${esc(SITE.articleUrl)}" hreflang="ja">${icon("external")}${esc(t.footer.article)}</a></li>
-<li><button type="button" id="install-app" hidden>${icon("download")}${esc(t.footer.installApp)}</button></li></ul></div>
+<li id="install-app-item" hidden><button type="button" id="install-app">${icon("download")}${esc(t.footer.installApp)}</button></li></ul></div>
 <div><h2>${esc(t.footer.languages)}</h2><ul class="lang-list">${LANGS.map((x) => `<li><a href="${depth + pathOf(x) || "./"}" hreflang="${T[x].htmlLang}" lang="${T[x].htmlLang}" data-lang="${x}"${x === l ? ` aria-current="page"` : ""}>${flag(T[x].flag)}${esc(T[x].name)}</a></li>`).join("")}</ul></div>
 </div>
 <div class="footer-bottom"><p>${updatedLine(t)}</p><p>${esc(t.footer.trademark)}</p></div>
@@ -429,6 +510,7 @@ ${t.compare.rows.map((r) => `<tr><th scope="row">${md(r[0])}</th><td data-label=
     apiBase: SITE.apiBase,
     installUrl: SITE.installUrl,
     appUrl: SITE.appUrl,
+    githubApi: SITE.githubApi,
     langKey: LANG_KEY,
     themeKey: THEME_KEY,
     themeColors: THEME_COLORS,
@@ -441,7 +523,8 @@ ${t.compare.rows.map((r) => `<tr><th scope="row">${md(r[0])}</th><td data-label=
     `script-src 'self' ${cspHash(head)}`,
     `style-src 'self' ${cspHash(css)}`,
     "img-src 'self' data: https://avatars.githubusercontent.com",
-    `connect-src 'self' ${new URL(SITE.apiBase).origin} https://api.github.com http://localhost:* http://127.0.0.1:*`,
+    // localhost: app.js accepts ?api=http://127.0.0.1:8799 only on a local page (the demo in README.md).
+    `connect-src 'self' ${new URL(SITE.apiBase).origin} ${new URL(SITE.githubApi).origin} http://localhost:* http://127.0.0.1:*`,
     "manifest-src 'self'",
     "worker-src 'self'",
     "object-src 'none'",
@@ -454,6 +537,8 @@ ${t.compare.rows.map((r) => `<tr><th scope="row">${md(r[0])}</th><td data-label=
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="theme-color" content="${THEME_COLORS.light}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="${THEME_COLORS.dark}" media="(prefers-color-scheme: dark)">
 <script>${head}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(t.meta.title)}</title>
@@ -461,8 +546,6 @@ ${t.compare.rows.map((r) => `<tr><th scope="row">${md(r[0])}</th><td data-label=
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="${THEME_COLORS.light}" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="${THEME_COLORS.dark}" media="(prefers-color-scheme: dark)">
 <meta name="author" content="${esc(SITE.author.name)}">
 <link rel="canonical" href="${url}">
 ${hreflangs}
@@ -535,7 +618,7 @@ for (const l of LANGS) {
     scope: BASE_PATH,
     display: "standalone",
     background_color: THEME_COLORS.light,
-    theme_color: "#4f46e5",
+    theme_color: THEME_COLORS.light,
     categories: ["developer", "productivity", "utilities"],
     icons: [
       { src: `${BASE_PATH}icons/icon-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },
@@ -559,23 +642,31 @@ for (const l of LANGS) {
 write("icons/favicon.svg", logoSvg({ size: 32 }) + "\n");
 
 // ---------------------------------------------------------------- service worker
-const precache = [
-  "./",
-  ...LANGS.filter((l) => l !== DEFAULT).map((l) => `./${pathOf(l)}`),
-  `./${APP_URL}`,
-  `./${VENDOR_URL}`,
-  ...LANGS.map((l) => `./${pathOf(l)}manifest.webmanifest`),
-  "./icons/favicon.svg",
-  "./icons/favicon-32.png",
-  "./icons/icon-192.png",
-  "./icons/apple-touch-icon.png",
+// The files it saves for offline use, each with the SHA-256 of the bytes written here. The service worker keeps
+// and serves a file only while it has exactly these bytes. The PNG icons come from render-images.cjs, which runs
+// this build again afterwards so that their hashes are current.
+const offlineFiles = [
+  ...LANGS.map((l) => pathOf(l)),
+  APP_URL,
+  VENDOR_URL,
+  ...LANGS.map((l) => `${pathOf(l)}manifest.webmanifest`),
+  "icons/favicon.svg",
+  "icons/favicon-32.png",
+  "icons/icon-192.png",
+  "icons/apple-touch-icon.png",
 ];
-const swVersion = hash(JSON.stringify(precache) + Object.values(pages).join(""));
+const fileOf = (p) => join(DOCS, (p.split("?")[0] || "./").replace(/(^|\/)$/, "$1index.html").replace(/^\.\//, ""));
+const FILES = Object.fromEntries(
+  offlineFiles
+    .filter((p) => existsSync(fileOf(p)))
+    .map((p) => [p || "./", createHash("sha256").update(readFileSync(fileOf(p))).digest("hex")]),
+);
+const swVersion = hash(JSON.stringify(FILES));
 write(
   "sw.js",
   read("site/src/sw.js")
     .replace("__VERSION__", swVersion)
-    .replace("__PRECACHE__", JSON.stringify(precache))
+    .replace("__FILES__", JSON.stringify(FILES, null, 2))
     .replace("__LANGS__", JSON.stringify(LANGS.filter((l) => l !== DEFAULT).map((l) => pathOf(l)))),
 );
 
@@ -677,9 +768,17 @@ ${e.guide.table.map((r) => `- ${mdText(r.k)}: ${mdText(r.v, ev)}`).join("\n")}
 ${EXAMPLES(e)
   .map((raw) => {
     const s = describeSpec(raw, e);
-    return `- \`#cf-cron: ${raw}\` — ${cf.describe(s.cron, "en")} (${s.timezone})`;
+    return `- \`#cf-cron: ${raw}\` — ${cf.describe(s.cron, "en")} (${tzName(s)})`;
   })
   .join("\n")}
+
+## Cron checker
+
+${urlOf("en")}#checker checks one \`#cf-cron:\` line and lists its next runs. It runs in the browser, sends nothing and needs no sign-in. In browsers with WebMCP, the page offers it as the read-only tool \`check_cf_cron\`: pass the text after \`#cf-cron:\` (for example \`0 9 * * 1-5 timezone=Asia/Tokyo\`) and it returns whether the line is valid, what it means and the next run times in UTC.
+
+## Dashboard
+
+After "Sign in with GitHub" on the page, ${urlOf("en")}#schedules lists the signed-in user's schedules: each one's next run, last result, delay and last 20 runs, with "Run now" (sends \`workflow_dispatch\` as that user) and "Resync" (reads the workflow files again).
 
 ## gha-cron compared with GitHub's schedule: trigger
 
@@ -717,7 +816,7 @@ write(
           description: plain(e.meta.appDescription),
           representativeQueries: [
             "My GitHub Actions scheduled workflow runs late. How can I make it start on time?",
-            "Run a GitHub Actions workflow every minute or at 09:00 Asia/Tokyo",
+            "Run a GitHub Actions workflow every minute, on time",
             "Trigger workflow_dispatch on a cron schedule without a personal access token",
           ],
           capabilities: ["CronScheduleAuthoring", "WorkflowDispatchScheduling"],

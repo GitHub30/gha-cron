@@ -17,12 +17,12 @@ export default {
   meta: {
     title: "gha-cron: chạy cron của GitHub Actions đúng giờ",
     description:
-      "Các lần chạy schedule: của GitHub Actions thường bắt đầu trễ hàng chục phút. gha-cron gửi workflow_dispatch vào giây 0 từ Cloudflare Worker, hỗ trợ múi giờ và chu kỳ 1 phút.",
+      "Lịch schedule: của GitHub Actions có thể chạy trễ hàng chục phút. gha-cron gửi workflow_dispatch đúng giây 0 của phút đã hẹn, hỗ trợ múi giờ và chu kỳ 1 phút.",
     ogImageAlt: "gha-cron: chạy cron của GitHub Actions đúng giờ. Một dòng #cf-cron trong tệp workflow.",
     appDescription:
       "GitHub App kèm Cloudflare Worker, đọc chú thích #cf-cron trong workflow GitHub Actions và gửi workflow_dispatch theo lịch, vào giây 0 của phút đã hẹn.",
   },
-  nav: { label: "Điều hướng chính", checker: "Kiểm tra", how: "Cách hoạt động", guide: "Hướng dẫn", faq: "Hỏi đáp" },
+  nav: { label: "Chính", checker: "Kiểm tra", how: "Cách hoạt động", guide: "Hướng dẫn", faq: "Hỏi đáp" },
   theme: { system: "Giao diện: theo hệ thống", light: "Giao diện: sáng", dark: "Giao diện: tối" },
   signIn: { long: "Đăng nhập bằng GitHub", short: "Đăng nhập" },
 
@@ -86,7 +86,7 @@ export default {
     title: "Thiết lập trong ba bước",
     lead: "Workflow của bạn vẫn là workflow GitHub Actions bình thường. gha-cron chỉ đóng vai trò chiếc đồng hồ.",
     steps: [
-      { title: "Cài GitHub App", text: "Chọn các repository. App đọc tệp workflow và khởi chạy workflow; nó không thể thay đổi mã của bạn." },
+      { title: "Cài GitHub App", text: "Chọn các repository. gha-cron đọc tệp workflow trong đó và khởi chạy workflow; App không có quyền ghi vào mã của bạn." },
       { title: "Thêm một dòng `#cf-cron:`", text: "Đặt dưới `on:`, cạnh `workflow_dispatch:`. Đây là chú thích YAML nên GitHub bỏ qua, chỉ gha-cron đọc." },
       { title: "Push lên nhánh mặc định", text: "Webhook push giúp gha-cron đọc tệp trong vài giây. Từ đó, Worker gửi `workflow_dispatch` theo lịch." },
     ],
@@ -116,7 +116,7 @@ export default {
     table: [
       {
         k: "cron",
-        v: "Năm trường: phút, giờ, ngày trong tháng, tháng, thứ trong tuần, ví dụ `*/15 9-18 * * 1-5`. Cũng dùng được `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `L` (ngày cuối tháng) và `MON#2` (Thứ Hai thứ 2 của tháng). Nếu đặt cả ngày trong tháng lẫn thứ trong tuần, chỉ cần khớp một trong hai (như cron chuẩn).",
+        v: "Năm trường: phút, giờ, ngày trong tháng, tháng, thứ trong tuần, ví dụ `*/15 9-18 * * 1-5`. Cũng dùng được `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`, `L` (ngày cuối tháng) và `MON#2` (Thứ Hai lần thứ hai trong tháng). Nếu đặt cả ngày trong tháng lẫn thứ trong tuần, chỉ cần khớp một trong hai (như cron chuẩn).",
       },
       { k: "`timezone=` hoặc `tz=`", v: "Múi giờ IANA, như `Asia/Ho_Chi_Minh`. Mặc định: `UTC`. Giờ mùa hè được xử lý." },
       { k: "`ref=`", v: "Nhánh hoặc tag để chạy. Mặc định: nhánh mặc định." },
@@ -174,7 +174,7 @@ export default {
       {
         q: "Có thể chạy workflow mỗi phút không?",
         a: [
-          "Có: `#cf-cron: * * * * *`. `schedule:` của GitHub chạy tối đa 5 phút một lần.",
+          "Có: `#cf-cron: * * * * *`. Với `schedule:` của GitHub, khoảng cách ngắn nhất giữa hai lần chạy là 5 phút.",
           "Hãy để ý số phút Actions: trong repository riêng tư, mỗi job được tính ít nhất một phút, nên chạy mỗi phút sẽ dùng ít nhất 1.440 phút mỗi ngày.",
         ],
       },
@@ -186,7 +186,7 @@ export default {
         q: "GitHub App yêu cầu những quyền gì?",
         a: [
           "Actions: write (để khởi chạy workflow), Contents: read (để đọc tệp workflow) và Metadata: read. App nhận các sự kiện push và repository để biết khi workflow thay đổi.",
-          "App không thể thay đổi mã, issue hay cài đặt của bạn, và bạn tự chọn những repository mà nó được xem.",
+          "Bạn tự chọn những repository mà App được xem. App không có quyền ghi vào mã, issue hay cài đặt repository. Quyền Actions: write còn cho phép hủy, chạy lại hoặc xóa các lần chạy workflow và bật hoặc tắt workflow, còn Contents: read cho phép đọc mọi tệp trong các repository bạn chọn; gha-cron chỉ đọc tệp workflow và gửi `workflow_dispatch`.",
         ],
       },
       {
@@ -252,7 +252,11 @@ export default {
     account: "Đã đăng nhập với tên {login}. Mở hồ sơ GitHub",
     signedIn: "Đã đăng nhập",
     installed: "Đã cài GitHub App. Đang đọc các workflow của bạn…",
-    loginFailed: "Không đăng nhập được: {error}",
+    loginFailed: "Không đăng nhập được.",
+    loginCancelled: "Đã hủy đăng nhập.",
+    loginIgnored: "Lần đăng nhập này không bắt đầu từ trình duyệt này nên không được dùng.",
+    revokeFailed: "Đã đăng xuất trên trình duyệt này, nhưng GitHub không thu hồi được phiên đăng nhập. Bạn có thể thu hồi trong cài đặt GitHub:",
+    revokeLink: "GitHub Apps đã cấp quyền",
     expired: "Phiên đăng nhập đã hết hạn.",
     signInAgain: "Đăng nhập lại",
     cannotConnect: "Không kết nối được đến Worker gha-cron ({url}).",
@@ -263,7 +267,7 @@ export default {
     selectedRepos: "Repository đã chọn",
     repoCount: { other: "{n} repository" },
     suspended: "Đã tạm dừng",
-    installSettings: "Cài đặt bản cài",
+    installSettings: "Cài đặt của bản cài đặt",
     hiddenRepos: { other: "Đã ẩn {n} repository không có cron." },
     partial: "Chỉ hiển thị một số repository vì có quá nhiều.",
     noCronYet: "Chưa có workflow nào có dòng #cf-cron. Hãy thêm một dòng (xem hướng dẫn bên dưới) rồi push.",
@@ -323,6 +327,7 @@ export default {
       skipSuspended: "Bỏ qua: bản cài đang bị tạm dừng.",
       skipArchived: "Bỏ qua: repository đã được lưu trữ.",
       skipLate: "Bỏ qua: đã quá giờ hẹn hơn 1 giờ.",
+      busy: "Có quá nhiều việc cần xử lý nên Worker đã dừng giữa chừng. Hãy chờ một lát rồi tải lại.",
     },
   },
 };

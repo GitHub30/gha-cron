@@ -17,7 +17,7 @@ export default {
   meta: {
     title: "gha-cron: GitHub Actions cron을 정시에 실행",
     description:
-      "GitHub Actions의 schedule: 실행은 수십 분씩 늦게 시작되곤 합니다. gha-cron은 Cloudflare Worker에서 예정 시각의 0초에 workflow_dispatch를 보냅니다. 시간대와 1분 간격을 지원합니다.",
+      "GitHub Actions의 schedule: 실행은 수십 분 늦게 시작될 수 있습니다. gha-cron은 예정 시각의 0초에 workflow_dispatch를 보냅니다. 시간대와 1분 간격을 지원합니다.",
     ogImageAlt: "gha-cron: GitHub Actions cron을 정시에. 워크플로 파일의 #cf-cron 줄.",
     appDescription: "GitHub Actions 워크플로의 #cf-cron 주석을 읽고, 예정된 분의 0초에 workflow_dispatch를 보내는 GitHub App과 Cloudflare Worker.",
   },
@@ -36,7 +36,7 @@ export default {
     codeLabel: "#cf-cron 줄이 있는 워크플로 예시",
     raceSlow: "중앙값 25분 56초 지연",
     raceFast: "0초에 전송",
-    raceSource: "`schedule:` 지연은 2026년 8월의 [10일간 측정]({bakeOff}) 결과입니다. 어느 트리거든 작업이 빈 러너를 기다릴 수는 있습니다.",
+    raceSource: "`schedule:` 지연은 2026년 8월에 [10일 동안 측정한]({bakeOff}) 결과입니다. 어느 트리거든 작업이 빈 러너를 기다릴 수는 있습니다.",
   },
 
   features: {
@@ -85,7 +85,7 @@ export default {
     title: "세 단계로 설정",
     lead: "워크플로는 평범한 GitHub Actions 워크플로 그대로입니다. gha-cron은 시계 역할만 합니다.",
     steps: [
-      { title: "GitHub App 설치", text: "저장소를 선택하세요. 앱은 워크플로 파일을 읽고 워크플로를 시작할 뿐, 코드를 바꿀 수 없습니다." },
+      { title: "GitHub App 설치", text: "저장소를 선택하세요. gha-cron은 워크플로 파일을 읽고 워크플로를 시작합니다. 앱에는 코드 쓰기 권한이 없습니다." },
       { title: "`#cf-cron:` 줄 추가", text: "`on:` 아래, `workflow_dispatch:` 옆에 씁니다. YAML 주석이라 GitHub는 무시하고 gha-cron만 읽습니다." },
       { title: "기본 브랜치에 push", text: "push 웹훅 덕분에 몇 초 안에 파일을 읽어 들입니다. 그 뒤로는 Worker가 일정대로 `workflow_dispatch`를 보냅니다." },
     ],
@@ -134,7 +134,7 @@ export default {
     lead: "둘 다 같은 워크플로를 GitHub 러너에서 실행합니다. 차이는 누가 시간을 지키느냐입니다.",
     head: ["항목", "GitHub `schedule:`", "gha-cron"],
     rows: [
-      ["시작 시각", "자주 늦습니다. 2026년 8월 10일간의 테스트에서 중앙값 25분 56초, 최악 10시간 이상.", false, "예정된 분의 0초에 `workflow_dispatch`를 보냅니다. 대시보드에서 실행별 지연을 볼 수 있습니다.", true],
+      ["시작 시각", "자주 늦습니다. 2026년 8월에 10일 동안 진행한 테스트에서 중앙값 25분 56초, 최악 10시간 이상.", false, "예정된 분의 0초에 `workflow_dispatch`를 보냅니다. 대시보드에서 실행별 지연을 볼 수 있습니다.", true],
       ["혼잡한 시간대", "매시 정각처럼 부하가 큰 시간대에 가장 많이 늦고, 대기 중인 작업이 버려질 수도 있습니다.", false, "GitHub 스케줄러의 부하와 관계없이 Worker가 예정된 초에 보냅니다.", true],
       ["최소 간격", "5분", false, "1분", true],
       ["시간대", "`timezone:`(2026년 3월부터)", true, "`timezone=`으로 모든 IANA 시간대", true],
@@ -153,7 +153,7 @@ export default {
         q: "GitHub Actions 스케줄이 늦게 실행되는 이유는 무엇인가요?",
         a: [
           "GitHub는 예약 실행을 대기열에 넣고 여유가 생기면 시작합니다. 문서에 따르면 부하가 큰 시간대, 특히 매시 정각에는 실행이 늦어질 수 있고, 대기 중인 작업이 버려질 수도 있습니다.",
-          "2026년 8월의 10일간 테스트에서 `schedule:` 실행은 중앙값 25분 56초 늦게 시작했고, 가장 늦은 것은 10시간 넘게 늦었습니다([측정 결과]({bakeOff})).",
+          "2026년 8월에 10일 동안 진행한 테스트에서 `schedule:` 실행은 중앙값 25분 56초 늦게 시작했고, 가장 늦은 것은 10시간 넘게 늦었습니다([측정 결과]({bakeOff})).",
         ],
       },
       {
@@ -185,7 +185,7 @@ export default {
         q: "GitHub App은 어떤 권한을 요청하나요?",
         a: [
           "Actions: write(워크플로 시작), Contents: read(워크플로 파일 읽기), Metadata: read입니다. 워크플로 변경을 알아차리기 위해 push와 repository 이벤트를 받습니다.",
-          "코드, 이슈, 설정은 바꿀 수 없으며, 앱이 볼 수 있는 저장소는 직접 고릅니다.",
+          "앱이 볼 수 있는 저장소는 직접 고릅니다. 코드, 이슈, 저장소 설정에 대한 쓰기 권한은 없습니다. Actions: write는 워크플로 실행의 취소·재실행·삭제와 워크플로 활성화·비활성화도 허용하고, Contents: read는 선택한 저장소의 모든 파일을 읽을 수 있는 권한이지만, gha-cron은 워크플로 파일을 읽고 `workflow_dispatch`를 보내는 일만 합니다.",
         ],
       },
       {
@@ -196,7 +196,7 @@ export default {
         ],
       },
       {
-        q: "실행의 실행자로는 누가 표시되나요?",
+        q: "실행을 시작한 사용자(actor)는 누구로 표시되나요?",
         a: ["예약 실행은 GitHub App이 시작하므로 실행자는 앱의 봇 계정 `actions-cron[bot]`입니다. 대시보드의 “지금 실행”으로 시작한 실행은 내 계정으로 표시됩니다."],
       },
       {
@@ -251,7 +251,11 @@ export default {
     account: "{login}(으)로 로그인됨. GitHub 프로필 열기",
     signedIn: "로그인됨",
     installed: "GitHub App을 설치했습니다. 워크플로를 읽는 중…",
-    loginFailed: "로그인하지 못했습니다: {error}",
+    loginFailed: "로그인하지 못했습니다.",
+    loginCancelled: "로그인이 취소되었습니다.",
+    loginIgnored: "이 브라우저에서 시작한 로그인이 아니어서 사용하지 않았습니다.",
+    revokeFailed: "이 브라우저에서는 로그아웃했지만 GitHub에서 로그인을 취소하지 못했습니다. GitHub 설정에서 취소할 수 있습니다:",
+    revokeLink: "승인된 GitHub Apps",
     expired: "로그인이 만료되었습니다.",
     signInAgain: "다시 로그인",
     cannotConnect: "gha-cron Worker({url})에 연결할 수 없습니다.",
@@ -322,6 +326,7 @@ export default {
       skipSuspended: "건너뜀: 설치가 일시 중지되었습니다.",
       skipArchived: "건너뜀: 저장소가 보관되었습니다.",
       skipLate: "건너뜀: 예정 시각보다 1시간 넘게 지났습니다.",
+      busy: "처리할 작업이 너무 많아 Worker가 중간에 멈췄습니다. 잠시 후 다시 불러오세요.",
     },
   },
 };

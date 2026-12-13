@@ -18,7 +18,7 @@ export default {
   meta: {
     title: "gha-cron: run GitHub Actions cron jobs on time",
     description:
-      "GitHub Actions schedule: runs can start many minutes late. gha-cron sends workflow_dispatch at second 0 from a Cloudflare Worker, with time zones and a 1-minute interval.",
+      "GitHub Actions schedule: runs often start late. gha-cron sends workflow_dispatch at second 0 of the scheduled minute. Any time zone, 1-minute interval.",
     ogImageAlt: "gha-cron: run GitHub Actions cron on time. A #cf-cron line in a workflow file.",
     appDescription:
       "A GitHub App with a Cloudflare Worker that reads #cf-cron comments in your GitHub Actions workflows and sends workflow_dispatch on schedule, at second 0 of the minute.",
@@ -90,7 +90,7 @@ export default {
     steps: [
       {
         title: "Install the GitHub App",
-        text: "Choose the repositories. The App reads workflow files and starts workflows; it can't change your code.",
+        text: "Choose the repositories. gha-cron reads their workflow files and starts workflows; the App has no write access to your code.",
       },
       {
         title: "Add a `#cf-cron:` line",
@@ -199,7 +199,7 @@ export default {
         q: "Which permissions does the GitHub App ask for?",
         a: [
           "Actions: write (to start workflows), Contents: read (to read workflow files) and Metadata: read. It receives push and repository events so it notices changed workflows.",
-          "It can't change your code, issues or settings, and you choose the repositories it can see.",
+          "You choose the repositories it can see. It has no write access to code, issues or repository settings. Actions: write would also let it cancel, re-run or delete workflow runs and turn workflows on or off, and Contents: read covers every file in those repositories; gha-cron only reads workflow files and sends `workflow_dispatch`.",
         ],
       },
       {
@@ -268,7 +268,11 @@ export default {
     account: "Signed in as {login}. Open GitHub profile",
     signedIn: "Signed in",
     installed: "GitHub App installed. Reading your workflows…",
-    loginFailed: "Couldn't sign in: {error}",
+    loginFailed: "Couldn't sign in.",
+    loginCancelled: "Sign-in was cancelled.",
+    loginIgnored: "This sign-in didn't start in this browser, so it was not used.",
+    revokeFailed: "Signed out here, but GitHub could not revoke the sign-in. You can revoke it on GitHub:",
+    revokeLink: "Authorized GitHub Apps",
     expired: "Your sign-in has expired.",
     signInAgain: "Sign in again",
     cannotConnect: "Can't reach the gha-cron Worker ({url}).",
@@ -339,6 +343,7 @@ export default {
       skipSuspended: "Skipped: the installation is suspended.",
       skipArchived: "Skipped: the repository is archived.",
       skipLate: "Skipped: more than 1 hour past the scheduled time.",
+      busy: "Too much to do at once, so the Worker stopped part-way. Wait a moment and reload.",
     },
   },
 };

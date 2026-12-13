@@ -17,12 +17,12 @@ export default {
   meta: {
     title: "gha-cron：让 GitHub Actions 的 cron 准时运行",
     description:
-      "GitHub Actions 的 schedule: 常常延迟几十分钟才开始运行。gha-cron 通过 Cloudflare Worker 在计划时间的第 0 秒发送 workflow_dispatch，支持时区和 1 分钟间隔。",
+      "GitHub Actions 的 schedule: 可能延迟几十分钟才开始运行。gha-cron 在计划时间的第 0 秒发送 workflow_dispatch，支持时区和 1 分钟间隔。",
     ogImageAlt: "gha-cron：让 GitHub Actions 的 cron 准时运行。工作流文件中的一行 #cf-cron。",
     appDescription:
       "一个 GitHub App 加 Cloudflare Worker：读取 GitHub Actions 工作流中的 #cf-cron 注释，并在计划那一分钟的第 0 秒发送 workflow_dispatch。",
   },
-  nav: { label: "主导航", checker: "检查器", how: "工作原理", guide: "使用指南", faq: "常见问题" },
+  nav: { label: "主要", checker: "检查器", how: "工作原理", guide: "使用指南", faq: "常见问题" },
   theme: { system: "主题：跟随系统", light: "主题：浅色", dark: "主题：深色" },
   signIn: { long: "使用 GitHub 登录", short: "登录" },
 
@@ -86,7 +86,7 @@ export default {
     title: "三步完成设置",
     lead: "你的工作流仍是普通的 GitHub Actions 工作流，gha-cron 只负责计时。",
     steps: [
-      { title: "安装 GitHub App", text: "选择仓库。该 App 只读取工作流文件并启动工作流，无法修改你的代码。" },
+      { title: "安装 GitHub App", text: "选择仓库。gha-cron 读取其中的工作流文件并启动工作流；该 App 没有代码的写入权限。" },
       { title: "添加一行 `#cf-cron:`", text: "写在 `on:` 下面、`workflow_dispatch:` 旁边。它是 YAML 注释，GitHub 会忽略它，只有 gha-cron 会读取。" },
       { title: "推送到默认分支", text: "push Webhook 会让 gha-cron 在几秒内读取该文件。此后，Worker 会按计划发送 `workflow_dispatch`。" },
     ],
@@ -186,7 +186,7 @@ export default {
         q: "GitHub App 需要哪些权限？",
         a: [
           "Actions: write（启动工作流）、Contents: read（读取工作流文件）和 Metadata: read。它会接收 push 和 repository 事件，以便发现工作流的变化。",
-          "它无法修改你的代码、Issue 或设置，并且由你选择它能访问哪些仓库。",
+          "由你选择它能访问哪些仓库。它没有代码、Issue 或仓库设置的写入权限。Actions: write 还允许取消、重新运行或删除工作流运行，以及启用或停用工作流；Contents: read 可以读取所选仓库中的所有文件。gha-cron 只读取工作流文件并发送 `workflow_dispatch`。",
         ],
       },
       {
@@ -252,7 +252,11 @@ export default {
     account: "已以 {login} 身份登录。打开 GitHub 个人主页",
     signedIn: "已登录",
     installed: "已安装 GitHub App。正在读取你的工作流…",
-    loginFailed: "无法登录：{error}",
+    loginFailed: "无法登录。",
+    loginCancelled: "已取消登录。",
+    loginIgnored: "这次登录不是在本浏览器中发起的，因此未被使用。",
+    revokeFailed: "已在本浏览器中退出登录，但 GitHub 未能撤销此次登录授权。你可以在 GitHub 设置中撤销：",
+    revokeLink: "已授权的 GitHub Apps",
     expired: "你的登录已过期。",
     signInAgain: "重新登录",
     cannotConnect: "无法连接到 gha-cron Worker（{url}）。",
@@ -323,6 +327,7 @@ export default {
       skipSuspended: "已跳过：安装已暂停。",
       skipArchived: "已跳过：仓库已归档。",
       skipLate: "已跳过：已超过计划时间 1 小时以上。",
+      busy: "处理量过大，Worker 已中途停止。请稍候再刷新。",
     },
   },
 };

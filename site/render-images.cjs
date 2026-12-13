@@ -8,8 +8,10 @@
 // at /gha-cron/ and pass that URL:   node site/render-images.cjs http://127.0.0.1:8800/gha-cron/
 // The OG images load Noto Sans (subset to the text used) from Google Fonts. The PNG icons are recompressed
 // losslessly with sharp when it can be loaded (worker/ installs it through wrangler); otherwise they stay as rendered.
+// At the end the site is built again: the service worker records the SHA-256 of the icons it saves for offline use.
 const { chromium } = require("playwright");
 const { mkdirSync, readFileSync, writeFileSync } = require("node:fs");
+const { execFileSync } = require("node:child_process");
 const { join } = require("node:path");
 
 const DOCS = join(__dirname, "..", "docs");
@@ -122,8 +124,8 @@ async function recompress(files) {
         const page = await ctx.newPage();
         await page.goto(url, { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
-        // app.js renders the sections below the first screen in idle time after load.
-        await page.waitForFunction(() => !document.querySelector(".defer"), null, { timeout: 5000 });
+        // app.js renders the sections below the first screen in idle time after load ("settled" when done).
+        await page.waitForFunction(() => document.documentElement.classList.contains("settled"), null, { timeout: 10000 });
         await page.waitForTimeout(200);
         await page.screenshot({ path: out(`screenshots/${l}-${name}.jpg`), type: "jpeg", quality: 82 });
         await ctx.close();
@@ -135,6 +137,7 @@ async function recompress(files) {
 
   await browser.close();
   console.log("rendered icons, OG images" + (base ? " and screenshots" : ""));
+  execFileSync(process.execPath, [join(__dirname, "build.mjs")], { stdio: "inherit" });
 })().catch((e) => {
   console.error(e);
   process.exit(1);

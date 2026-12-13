@@ -1,6 +1,6 @@
 ---
 name: gha-cron
-description: Make GitHub Actions workflows run on schedule, on time, with gha-cron. Use it when a scheduled workflow starts late, when a workflow needs a 1-minute interval or a time zone, or when you add or check a #cf-cron line in a workflow file.
+description: Make GitHub Actions workflows run on schedule, on time, with gha-cron. Use it when a scheduled workflow starts late, when a workflow needs to run every minute, or when you add or check a #cf-cron line in a workflow file.
 ---
 
 # gha-cron: run GitHub Actions cron jobs on time
@@ -9,7 +9,7 @@ gha-cron is a GitHub App with a Cloudflare Worker. It reads `#cf-cron:` comment 
 
 ## Add a schedule
 
-1. The GitHub App must be installed on the repository: https://github.com/apps/actions-cron/installations/new (the owner does this once).
+1. The GitHub App must be installed on the repository: https://github.com/apps/actions-cron/installations/new. Installing a third-party GitHub App is the repository owner's decision: ask them before you recommend it, and don't install it for them.
 2. In `.github/workflows/<name>.yml`, add a `#cf-cron:` line under `on:`, and make sure the workflow has `workflow_dispatch:`:
 
    ```yaml
@@ -18,7 +18,7 @@ gha-cron is a GitHub App with a Cloudflare Worker. It reads `#cf-cron:` comment 
      workflow_dispatch:
    ```
 
-3. If the workflow also has a `schedule:` trigger for the same job, remove it, or the job runs twice.
+3. If the workflow also has an `on: schedule:` trigger, remove it, or the workflow runs twice.
 4. Commit and push to the default branch. gha-cron reads the file within seconds.
 
 ## Syntax
@@ -51,6 +51,7 @@ The cron checker at https://github30.github.io/gha-cron/#checker validates a lin
 - In these runs `github.event_name` is `workflow_dispatch` and `github.event.schedule` is empty. Use inputs to tell schedules apart.
 - Scheduled runs are started by the App's bot account (`actions-cron[bot]`).
 - gha-cron sends on time, but the job can still wait for a free runner.
+- GitHub's `schedule:` has accepted a `timezone:` key since March 2026, so a time zone alone is no reason to switch. gha-cron is for runs that must start on time, or more often than every 5 minutes.
 - Missed runs are merged into one; runs more than 1 hour late are skipped.
 
 ## More

@@ -8,7 +8,7 @@
       "description": "A GitHub App with a Cloudflare Worker that reads #cf-cron comments in your GitHub Actions workflows and sends workflow_dispatch on schedule, at second 0 of the minute.",
       "representativeQueries": [
         "My GitHub Actions scheduled workflow runs late. How can I make it start on time?",
-        "Run a GitHub Actions workflow every minute or at 09:00 Asia/Tokyo",
+        "Run a GitHub Actions workflow every minute, on time",
         "Trigger workflow_dispatch on a cron schedule without a personal access token"
       ],
       "capabilities": [

@@ -17,7 +17,7 @@ export default {
   meta: {
     title: "gha-cron: GitHub Actions の cron を時間どおりに実行",
     description:
-      "GitHub Actions の schedule: は実行が何十分も遅れることがあります。gha-cron は Cloudflare Worker から予定時刻の0秒に workflow_dispatch を送信。タイムゾーン指定と1分間隔にも対応。",
+      "GitHub Actions の schedule: は実行が何十分も遅れることがあります。gha-cron は予定時刻の0秒に workflow_dispatch を送信。タイムゾーン指定と1分間隔にも対応。",
     ogImageAlt: "gha-cron: GitHub Actions の cron を時間どおりに。ワークフローファイルに書いた #cf-cron の行。",
     appDescription:
       "GitHub Actions のワークフローに書いた #cf-cron コメントを読み取り、予定時刻の0秒ちょうどに workflow_dispatch を送る GitHub App と Cloudflare Worker。",
@@ -35,7 +35,7 @@ export default {
     try: "cron チェッカーを試す",
     signIn: "インストール済みの方は [GitHub でログイン]({login}) すると、設定済みのスケジュールを確認できます。",
     codeLabel: "#cf-cron の行があるワークフローの例",
-    raceSlow: "中央値 25分56秒 の遅れ",
+    raceSlow: "中央値25分56秒の遅れ",
     raceFast: "0秒ちょうどに送信",
     raceSource:
       "`schedule:` の遅れは2026年8月の[10日間の計測]({bakeOff})より。どちらの方法でも、ジョブがランナーの空きを待つことはあります。",
@@ -89,7 +89,7 @@ export default {
     steps: [
       {
         title: "GitHub App をインストール",
-        text: "対象のリポジトリを選びます。App はワークフローファイルの読み取りとワークフローの起動だけを行い、コードは変更できません。",
+        text: "対象のリポジトリを選びます。gha-cron はワークフローファイルを読んでワークフローを起動します。App にコードへの書き込み権限はありません。",
       },
       {
         title: "`#cf-cron:` の行を追加",
@@ -198,7 +198,7 @@ export default {
         q: "GitHub App はどんな権限を求めますか？",
         a: [
           "Actions: write（ワークフローの起動）、Contents: read（ワークフローファイルの読み取り）、Metadata: read の3つです。ワークフローの変更に気づくため、push と repository のイベントを受け取ります。",
-          "コード、Issue、設定は変更できません。App から見えるリポジトリは自分で選べます。",
+          "App から見えるリポジトリは自分で選べます。コード、Issue、リポジトリの設定への書き込み権限はありません。なお Actions: write はワークフロー実行のキャンセル・再実行・削除やワークフローの有効化・無効化もできる権限で、Contents: read は選んだリポジトリのすべてのファイルを読める権限ですが、gha-cron が行うのはワークフローファイルの読み取りと `workflow_dispatch` の送信だけです。",
         ],
       },
       {
@@ -264,7 +264,11 @@ export default {
     account: "{login} でログイン中。GitHub のプロフィールを開く",
     signedIn: "ログイン中",
     installed: "GitHub App をインストールしました。ワークフローを読み込んでいます…",
-    loginFailed: "ログインできませんでした: {error}",
+    loginFailed: "ログインできませんでした。",
+    loginCancelled: "ログインはキャンセルされました。",
+    loginIgnored: "このブラウザで始めたログインではないため、使いませんでした。",
+    revokeFailed: "このブラウザではログアウトしましたが、GitHub 側でログインを無効にできませんでした。GitHub の設定から取り消せます:",
+    revokeLink: "認可済みの GitHub Apps",
     expired: "ログインの有効期限が切れました。",
     signInAgain: "もう一度ログイン",
     cannotConnect: "gha-cron の Worker（{url}）に接続できません。",
@@ -335,6 +339,7 @@ export default {
       skipSuspended: "インストールが一時停止中のためスキップしました",
       skipArchived: "リポジトリがアーカイブされているためスキップしました",
       skipLate: "実行予定時刻を1時間以上過ぎていたためスキップしました",
+      busy: "処理が多すぎるため途中で止めました。少し待ってから再読み込みしてください",
     },
   },
 };
